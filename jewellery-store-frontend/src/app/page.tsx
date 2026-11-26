@@ -1,8 +1,15 @@
+import { HeroVideoSection } from '@/components/HeroVideoSection'
 import React from 'react'
 
 const Home = () => {
   return (
-    <div className='w-50 h-7000 bg-amber-700'>Home</div>
+    <div>
+      <HeroVideoSection
+  videoSrc="/videos/women_video.mp4"
+  posterSrc="/images/hero-poster.png"
+  defaultCollection="women" // or "men"
+/>
+    </div>
   )
 }
 

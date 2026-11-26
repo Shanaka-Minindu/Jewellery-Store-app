@@ -92,7 +92,10 @@ export const NavDrawer: React.FC = () => {
                   MENU
                 </span>
                 <button
-                  onClick={closeNavModal}
+                  onClick={() => {
+                    clearGender();
+                    closeNavModal();
+                  }}
                   className="text-gray-900 hover:opacity-75 transition-opacity cursor-pointer p-1"
                   aria-label="Close Menu"
                 >

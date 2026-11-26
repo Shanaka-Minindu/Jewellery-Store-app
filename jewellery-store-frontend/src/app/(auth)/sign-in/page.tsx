@@ -1,9 +1,12 @@
-import React from 'react'
+import React, { Suspense } from 'react';
+import { LoginForm } from '@/components/auth/LoginForm';
 
-const SignIn = () => {
+export default function LoginPage() {
   return (
-    <div>SignIn</div>
-  )
+    <main className="min-h-[75vh] bg-white flex items-center justify-center pt-20 pb-16">
+      <Suspense fallback={<div className="text-sm text-gray-500">Loading...</div>}>
+        <LoginForm />
+      </Suspense>
+    </main>
+  );
 }
-
-export default SignIn
