@@ -1,6 +1,7 @@
 // src/app/admin/products/[productId]/page.tsx
+import ProductViewContent from '@/components/ProductViewContent';
 import React, { Suspense } from 'react';
-import ProductViewContent from './ProductViewContent';
+
 
 interface Params {
   productId: string;

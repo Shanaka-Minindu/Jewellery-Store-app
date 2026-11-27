@@ -29,6 +29,9 @@ public class OrderItem {
     @Column(name = "variant_color", nullable = false, length = 50)
     private String variantColor;
 
+    @Column(name = "variant_size", length = 50)
+    private String variantSize;
+
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 

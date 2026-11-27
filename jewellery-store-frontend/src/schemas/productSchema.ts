@@ -5,7 +5,8 @@ export const productFormSchema = z.object({
   description: z.string().optional(),
   productFor: z.enum(['MALE', 'FEMALE', 'UNISEX']),
   categoryId: z.coerce.number().min(1, 'Please select a valid category'),
-  size: z.string().optional(),
   isNewArrival: z.boolean().default(false),
   hidePrice: z.boolean().default(false),
 });
+
+export type ProductFormSchemaValues = z.infer<typeof productFormSchema>;

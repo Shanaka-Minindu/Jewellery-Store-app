@@ -6,7 +6,6 @@ export const updateProductFormSchema = z.object({
   productFor: z.enum(['MALE', 'FEMALE', 'UNISEX'], {
     message: 'Please select a valid target gender',
   }),
-  size: z.string().optional(),
   isNewArrival: z.boolean(),
   hidePrice: z.boolean(),
   categoryId: z.coerce.number().min(1, 'Category is required'),

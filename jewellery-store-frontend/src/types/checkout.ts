@@ -4,6 +4,8 @@ export interface RevalidatedCartItemDto {
     productTitle: string;
     colorName?: string;
     colorCode?: string;
+    size?: string;
+    itemCode?: string;
     imageUrl?: string;
     sellingPrice: number;
     salePrice?: number;
@@ -27,6 +29,7 @@ export interface RevalidatedCartItemDto {
     productId: number;
     variantId: number;
     variantColor: string;
+    variantSize?: string;
     quantity: number;
     unitPrice: number;
   }

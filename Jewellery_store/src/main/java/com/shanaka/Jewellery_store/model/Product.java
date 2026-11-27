@@ -34,9 +34,6 @@ public class Product {
     @Column(nullable = false, length = 20)
     private Gender productFor;
 
-    @Column(length = 50)
-    private String size;
-
     @Column(nullable = false, name = "is_new_arrival")
     private boolean isNewArrival;
 
@@ -52,7 +49,7 @@ public class Product {
     @Builder.Default
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JsonBackReference
-    private List<ProductVariant> variants = new ArrayList<>();
+    private List<ProductColorVariant> variants = new ArrayList<>();
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -62,13 +59,12 @@ public class Product {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    // Helper methods
-    public void addVariant(ProductVariant variant) {
+    public void addVariant(ProductColorVariant variant) {
         variants.add(variant);
         variant.setProduct(this);
     }
 
-    public void removeVariant(ProductVariant variant) {
+    public void removeVariant(ProductColorVariant variant) {
         variants.remove(variant);
         variant.setProduct(null);
     }

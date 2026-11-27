@@ -10,7 +10,12 @@ import { toast } from 'sonner';
 import { Trash2, Upload, X, Plus } from 'lucide-react';
 import { updateProductFormSchema, UpdateProductFormValues } from '@/schemas/updateProductSchema';
 import { DetailedProductView, MasterColor } from '@/types/product';
-import { UpdateProductReqDto, UpdateVariantReqDto, UpdateImageReqDto } from '@/types/updateProduct';
+import {
+  UpdateProductReqDto,
+  UpdateVariantReqDto,
+  UpdateImageReqDto,
+  UpdateSizeVariantReqDto,
+} from '@/types/updateProduct';
 
 interface UpdateProductModalProps {
   isOpen: boolean;
@@ -20,27 +25,58 @@ interface UpdateProductModalProps {
   onUpdateSuccess: (updatedProduct: DetailedProductView) => void;
 }
 
-interface SelectedColorVariantEdit {
-  variantId?: number; // Existing variant ID if present
-  colorId: number;
-  colorName: string;
-  colorCode: string;
+interface SizeVariantEdit {
+  id?: number; // Existing ProductSizeVariant ID if present
+  size: string;
   itemCode: string;
   quantity: string | number;
   sellingPrice: string | number;
   cost: string | number;
   discount: string | number;
   salePrice: string | number;
-  isPrimaryVariant: boolean;
-  // Files can be either existing URLs or newly uploaded File objects
-  files: {
-    id?: number; // Existing image ID if present
-    file?: File;
-    preview: string;
-    isPrimary: boolean;
-    imageUrl?: string; // S3 URL
-  }[];
+  isPrimary: boolean;
 }
+
+interface ColorImageEdit {
+  id?: number; // Existing ProductImage ID if present
+  file?: File;
+  preview: string;
+  isPrimary: boolean;
+  imageUrl?: string;
+}
+
+interface SelectedColorVariantEdit {
+  variantId?: number; // Existing ProductColorVariant ID if present
+  colorId: number;
+  colorName: string;
+  colorCode: string;
+  isPrimaryVariant: boolean;
+  files: ColorImageEdit[];
+  sizes: SizeVariantEdit[];
+}
+
+const createEmptySizeEdit = (isPrimary = false): SizeVariantEdit => ({
+  size: '',
+  itemCode: '',
+  quantity: '',
+  sellingPrice: '',
+  cost: '',
+  discount: '',
+  salePrice: '',
+  isPrimary,
+});
+
+const createEmptyColorEdit = (
+  masterColor: MasterColor,
+  isPrimaryVariant: boolean
+): SelectedColorVariantEdit => ({
+  colorId: masterColor.id,
+  colorName: masterColor.colorName,
+  colorCode: masterColor.colorCode,
+  isPrimaryVariant,
+  files: [],
+  sizes: [createEmptySizeEdit(true)],
+});
 
 export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
   isOpen,
@@ -69,46 +105,66 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
   const [newColorCode, setNewColorCode] = useState('#000000');
   const [isCreatingColor, setIsCreatingColor] = useState(false);
 
-  // Pre-populate form values and variants when product data changes or modal opens
   useEffect(() => {
     if (product) {
       reset({
         title: product.title,
         description: product.description || '',
         productFor: product.productFor,
-        size: product.size || '',
         isNewArrival: product.isNewArrival,
         hidePrice: product.hidePrice,
         categoryId: product.category?.id,
-      });
+      } as any);
 
-      // Map existing variants and images into editing state
-      const initialVariants: SelectedColorVariantEdit[] = product.variants.map((v) => ({
-        variantId: v.id,
-        colorId: v.color.id,
-        colorName: v.color.colorName,
-        colorCode: v.color.colorCode,
-        itemCode: v.itemCode,
-        quantity: v.quantity,
-        sellingPrice: v.sellingPrice,
-        cost: v.cost ?? '',
-        discount: v.discount ?? '',
-        salePrice: v.salePrice ?? '',
-        isPrimaryVariant: v.isPrimary,
-        files: v.images.map((img) => ({
-          id: img.id,
-          preview: img.imageUrl,
-          imageUrl: img.imageUrl,
-          isPrimary: img.isPrimary,
-        })),
-      }));
+      const initialVariants: SelectedColorVariantEdit[] = (product.variants || []).map((cv) => {
+        const mappedSizes: SizeVariantEdit[] =
+          cv.sizeVariants && cv.sizeVariants.length > 0
+            ? cv.sizeVariants.map((sv, idx) => ({
+                id: sv.id,
+                size: sv.size || '',
+                itemCode: sv.itemCode || '',
+                quantity: sv.quantity ?? '',
+                sellingPrice: sv.sellingPrice ?? '',
+                cost: sv.cost ?? '',
+                discount: sv.discount ?? '',
+                salePrice: sv.salePrice ?? '',
+                isPrimary: Boolean(sv.isPrimary) || idx === 0,
+              }))
+            : [createEmptySizeEdit(true)];
+
+        // Guarantee at most one primary size per color
+        if (mappedSizes.filter((s) => s.isPrimary).length > 1) {
+          let foundPrimary = false;
+          mappedSizes.forEach((s) => {
+            if (s.isPrimary && !foundPrimary) {
+              foundPrimary = true;
+            } else {
+              s.isPrimary = false;
+            }
+          });
+        }
+
+        return {
+          variantId: cv.id,
+          colorId: cv.color.id,
+          colorName: cv.color.colorName,
+          colorCode: cv.color.colorCode,
+          isPrimaryVariant: cv.isPrimary,
+          files: (cv.images || []).map((img) => ({
+            id: img.id,
+            preview: img.imageUrl,
+            imageUrl: img.imageUrl,
+            isPrimary: img.isPrimary,
+          })),
+          sizes: mappedSizes,
+        };
+      });
 
       setSelectedColors(initialVariants);
       setActiveTabIdx(0);
     }
   }, [product, reset]);
 
-  // Fetch available master colors
   useEffect(() => {
     const fetchColors = async () => {
       try {
@@ -131,22 +187,9 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
     }
 
     const isFirst = selectedColors.length === 0;
-    setSelectedColors([
-      ...selectedColors,
-      {
-        colorId: masterColor.id,
-        colorName: masterColor.colorName,
-        colorCode: masterColor.colorCode,
-        itemCode: '',
-        quantity: '',
-        sellingPrice: '',
-        cost: '',
-        discount: '',
-        salePrice: '',
-        isPrimaryVariant: isFirst,
-        files: [],
-      },
-    ]);
+    const nextList = [...selectedColors, createEmptyColorEdit(masterColor, isFirst)];
+    setSelectedColors(nextList);
+    setActiveTabIdx(nextList.length - 1);
   };
 
   const handleRemoveColor = (index: number) => {
@@ -157,21 +200,75 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
     setSelectedColors(updated);
     if (activeTabIdx >= updated.length && updated.length > 0) {
       setActiveTabIdx(updated.length - 1);
+    } else if (updated.length === 0) {
+      setActiveTabIdx(0);
     }
   };
 
-  const handleVariantChange = (field: keyof SelectedColorVariantEdit, value: any) => {
-    const updated = [...selectedColors];
-    if (field === 'isPrimaryVariant' && value === true) {
-      updated.forEach((c, idx) => {
-        c.isPrimaryVariant = idx === activeTabIdx;
-      });
-    } else {
-      updated[activeTabIdx] = { ...updated[activeTabIdx], [field]: value };
-    }
-    setSelectedColors(updated);
+  const handleSetPrimaryColor = (checked: boolean) => {
+    if (!checked) return;
+    setSelectedColors((prev) =>
+      prev.map((c, idx) => ({
+        ...c,
+        isPrimaryVariant: idx === activeTabIdx,
+      }))
+    );
   };
 
+  // --- Size Variant Helpers for Active Color Tab ---
+  const handleAddSizeRow = () => {
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        const hasPrimary = col.sizes.some((s) => s.isPrimary);
+        return {
+          ...col,
+          sizes: [...col.sizes, createEmptySizeEdit(!hasPrimary)],
+        };
+      })
+    );
+  };
+
+  const handleRemoveSizeRow = (sizeIdx: number) => {
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        if (col.sizes.length <= 1) {
+          toast.error('At least one size variant is required per color.');
+          return col;
+        }
+        const filtered = col.sizes.filter((_, i) => i !== sizeIdx);
+        if (!filtered.some((s) => s.isPrimary) && filtered.length > 0) {
+          filtered[0].isPrimary = true;
+        }
+        return { ...col, sizes: filtered };
+      })
+    );
+  };
+
+  const handleSizeFieldChange = (
+    sizeIdx: number,
+    field: keyof SizeVariantEdit,
+    value: string | boolean
+  ) => {
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        const updatedSizes = col.sizes.map((s, i) => {
+          if (field === 'isPrimary' && value === true) {
+            return { ...s, isPrimary: i === sizeIdx };
+          }
+          if (i === sizeIdx) {
+            return { ...s, [field]: value };
+          }
+          return s;
+        });
+        return { ...col, sizes: updatedSizes };
+      })
+    );
+  };
+
+  // --- Master Color Modal & Color Image Helpers ---
   const handleSaveNewColor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newColorName.trim()) {
@@ -186,24 +283,14 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
         colorCode: newColorCode,
       });
 
-      setMasterColors([...masterColors, createdColor]);
+      setMasterColors((prev) => [...prev, createdColor]);
       const isFirst = selectedColors.length === 0;
-      setSelectedColors([
+      const nextList = [
         ...selectedColors,
-        {
-          colorId: createdColor.id,
-          colorName: createdColor.colorName,
-          colorCode: createdColor.colorCode,
-          itemCode: '',
-          quantity: '',
-          sellingPrice: '',
-          cost: '',
-          discount: '',
-          salePrice: '',
-          isPrimaryVariant: isFirst,
-          files: [],
-        },
-      ]);
+        createEmptyColorEdit(createdColor, isFirst),
+      ];
+      setSelectedColors(nextList);
+      setActiveTabIdx(nextList.length - 1);
 
       toast.success('New color added successfully!');
       setIsColorModalOpen(false);
@@ -221,59 +308,88 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
     if (!e.target.files || e.target.files.length === 0) return;
     const selectedFiles = Array.from(e.target.files);
 
-    const newFileEntries = selectedFiles.map((file, idx) => ({
-      file,
-      preview: URL.createObjectURL(file),
-      isPrimary: selectedColors[activeTabIdx].files.length === 0 && idx === 0,
-    }));
-
-    const updatedColors = [...selectedColors];
-    updatedColors[activeTabIdx].files = [...updatedColors[activeTabIdx].files, ...newFileEntries];
-    setSelectedColors(updatedColors);
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        const newFileEntries: ColorImageEdit[] = selectedFiles.map((file, fIdx) => ({
+          file,
+          preview: URL.createObjectURL(file),
+          isPrimary: col.files.length === 0 && fIdx === 0,
+        }));
+        return { ...col, files: [...col.files, ...newFileEntries] };
+      })
+    );
   };
 
   const handleRemoveFile = (fileIdx: number) => {
-    const updatedColors = [...selectedColors];
-    updatedColors[activeTabIdx].files = updatedColors[activeTabIdx].files.filter((_, i) => i !== fileIdx);
-    setSelectedColors(updatedColors);
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        const remaining = col.files.filter((_, i) => i !== fileIdx);
+        if (remaining.length > 0 && !remaining.some((f) => f.isPrimary)) {
+          remaining[0].isPrimary = true;
+        }
+        return { ...col, files: remaining };
+      })
+    );
   };
 
   const handleSetPrimaryImage = (fileIdx: number) => {
-    const updatedColors = [...selectedColors];
-    updatedColors[activeTabIdx].files = updatedColors[activeTabIdx].files.map((f, i) => ({
-      ...f,
-      isPrimary: i === fileIdx,
-    }));
-    setSelectedColors(updatedColors);
+    setSelectedColors((prev) =>
+      prev.map((col, idx) => {
+        if (idx !== activeTabIdx) return col;
+        return {
+          ...col,
+          files: col.files.map((f, i) => ({
+            ...f,
+            isPrimary: i === fileIdx,
+          })),
+        };
+      })
+    );
   };
 
   const onFormSubmit = async (formValues: UpdateProductFormValues) => {
     if (selectedColors.length === 0) {
-      toast.error('Please configure at least one color variant with images.');
+      toast.error('Please configure at least one color variant with sizes and images.');
       return;
     }
 
-    // Validate variants
-    for (const [idx, variant] of selectedColors.entries()) {
-      if (!variant.itemCode.trim()) {
-        toast.error(`Item Code is required for color variant: ${variant.colorName}`);
-        setActiveTabIdx(idx);
+    for (const [cIdx, colorGroup] of selectedColors.entries()) {
+      if (colorGroup.files.length === 0) {
+        toast.error(`Please provide at least one image for color: ${colorGroup.colorName}`);
+        setActiveTabIdx(cIdx);
         return;
       }
-      if (variant.quantity === '' || Number(variant.quantity) < 0) {
-        toast.error(`Valid quantity is required for color variant: ${variant.colorName}`);
-        setActiveTabIdx(idx);
+
+      if (!colorGroup.sizes || colorGroup.sizes.length === 0) {
+        toast.error(`Please provide at least one size for color: ${colorGroup.colorName}`);
+        setActiveTabIdx(cIdx);
         return;
       }
-      if (variant.sellingPrice === '' || Number(variant.sellingPrice) <= 0) {
-        toast.error(`Valid selling price is required for color variant: ${variant.colorName}`);
-        setActiveTabIdx(idx);
-        return;
-      }
-      if (variant.files.length === 0) {
-        toast.error(`Please provide at least one image for color variant: ${variant.colorName}`);
-        setActiveTabIdx(idx);
-        return;
+
+      for (const sizeRow of colorGroup.sizes) {
+        if (!sizeRow.itemCode.trim()) {
+          toast.error(
+            `Item Code is required for ${colorGroup.colorName} (${sizeRow.size || 'size'}).`
+          );
+          setActiveTabIdx(cIdx);
+          return;
+        }
+        if (sizeRow.quantity === '' || Number(sizeRow.quantity) < 0) {
+          toast.error(
+            `Valid quantity is required for ${colorGroup.colorName} (${sizeRow.size || 'size'}).`
+          );
+          setActiveTabIdx(cIdx);
+          return;
+        }
+        if (sizeRow.sellingPrice === '' || Number(sizeRow.sellingPrice) <= 0) {
+          toast.error(
+            `Valid selling price is required for ${colorGroup.colorName} (${sizeRow.size || 'size'}).`
+          );
+          setActiveTabIdx(cIdx);
+          return;
+        }
       }
     }
 
@@ -288,34 +404,40 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
 
         for (const fileObj of colorGroup.files) {
           let imageUrl = fileObj.imageUrl;
-          // If it's a newly added file, upload it to S3 first
           if (!imageUrl && fileObj.file) {
             imageUrl = await productService.uploadFileToS3(fileObj.file);
           }
 
           processedImages.push({
-            id: fileObj.id, // Keeps existing ID so backend recognizes it
+            id: fileObj.id,
             imageUrl: imageUrl!,
             isPrimary: Boolean(fileObj.isPrimary),
           });
         }
 
+        const processedSizes: UpdateSizeVariantReqDto[] = colorGroup.sizes.map((s) => ({
+          id: s.id,
+          size: s.size.trim() || undefined,
+          itemCode: s.itemCode.trim(),
+          quantity: Number(s.quantity),
+          sellingPrice: Number(s.sellingPrice),
+          cost: s.cost !== '' ? Number(s.cost) : undefined,
+          discount: s.discount !== '' ? Number(s.discount) : undefined,
+          salePrice: s.salePrice !== '' ? Number(s.salePrice) : undefined,
+          isPrimary: Boolean(s.isPrimary),
+        }));
+
         formattedVariants.push({
-          id: colorGroup.variantId, // Keeps existing ID so backend recognizes it
+          id: colorGroup.variantId,
           colorId: colorGroup.colorId,
-          itemCode: colorGroup.itemCode.trim(),
-          quantity: Number(colorGroup.quantity),
-          sellingPrice: Number(colorGroup.sellingPrice),
-          cost: colorGroup.cost !== '' ? Number(colorGroup.cost) : undefined,
-          discount: colorGroup.discount !== '' ? Number(colorGroup.discount) : undefined,
-          salePrice: colorGroup.salePrice !== '' ? Number(colorGroup.salePrice) : undefined,
           isPrimary: colorGroup.isPrimaryVariant,
           images: processedImages,
+          sizes: processedSizes,
         });
       }
 
       const payload: UpdateProductReqDto = {
-        ...formValues,
+        ...(formValues as any),
         variants: formattedVariants,
       };
 
@@ -339,7 +461,11 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
         {/* Modal Header */}
         <div className="flex justify-between items-center border-b border-gray-200 pb-4">
           <h2 className="text-2xl font-bold text-gray-900">Update Product: {product.title}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 cursor-pointer p-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 cursor-pointer p-1"
+          >
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -358,7 +484,9 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
 
           {/* Product Description */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Product Description :</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Product Description :
+            </label>
             <textarea
               {...register('description')}
               rows={3}
@@ -366,8 +494,8 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
             />
           </div>
 
-          {/* Product For, Is New Arrival, Hide Price */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+          {/* Product For, Category, Flags */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Product For :</label>
               <select
@@ -379,28 +507,11 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
                 <option value="UNISEX">Unisex</option>
               </select>
             </div>
-            <div className="flex items-center gap-3 pt-6">
-              <label className="text-sm font-medium text-gray-700">Is New Arrivals :</label>
-              <input type="checkbox" {...register('isNewArrival')} className="w-5 h-5 accent-black rounded cursor-pointer" />
-            </div>
-            <div className="flex items-center gap-3 pt-6">
-              <label className="text-sm font-medium text-gray-700">Hide Price :</label>
-              <input type="checkbox" {...register('hidePrice')} className="w-5 h-5 accent-black rounded cursor-pointer" />
-            </div>
-          </div>
 
-          {/* Size & Category */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Size :</label>
-              <input
-                type="text"
-                {...register('size')}
-                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Product Category :</label>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Product Category :
+              </label>
               <select
                 {...register('categoryId')}
                 className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer"
@@ -411,14 +522,37 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
                   </option>
                 ))}
               </select>
-              {errors.categoryId && <p className="text-xs text-red-500 mt-1">{errors.categoryId.message}</p>}
+              {errors.categoryId && (
+                <p className="text-xs text-red-500 mt-1">{errors.categoryId.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-8 items-center">
+            <div className="flex items-center gap-3">
+              <label className="text-sm font-medium text-gray-700">Is New Arrivals :</label>
+              <input
+                type="checkbox"
+                {...register('isNewArrival')}
+                className="w-5 h-5 accent-black rounded cursor-pointer"
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="text-sm font-medium text-gray-700">Hide Price :</label>
+              <input
+                type="checkbox"
+                {...register('hidePrice')}
+                className="w-5 h-5 accent-black rounded cursor-pointer"
+              />
             </div>
           </div>
 
           {/* Color Management Section */}
           <div className="border border-gray-200 rounded-2xl p-6 space-y-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-lg font-semibold text-gray-900">Color Variants Configuration :</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Color Variants Configuration :
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsColorModalOpen(true)}
@@ -428,7 +562,6 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
               </button>
             </div>
 
-            {/* Master Colors Selection Palette */}
             <div className="flex flex-wrap gap-3 pt-2">
               {masterColors.map((col) => {
                 const isSelected = selectedColors.some((sc) => sc.colorId === col.id);
@@ -438,26 +571,44 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
                     type="button"
                     onClick={() => handleSelectColor(col)}
                     className={`flex items-center gap-2 px-3 py-2 border rounded-xl transition-all cursor-pointer ${
-                      isSelected ? 'border-black bg-gray-100 opacity-60' : 'border-gray-300 bg-white hover:border-gray-400'
+                      isSelected
+                        ? 'border-black bg-gray-100 opacity-60'
+                        : 'border-gray-300 bg-white hover:border-gray-400'
                     }`}
                   >
-                    <span className="w-4 h-4 rounded-full border border-gray-300 shadow-sm" style={{ backgroundColor: col.colorCode }} />
+                    <span
+                      className="w-4 h-4 rounded-full border border-gray-300 shadow-sm"
+                      style={{ backgroundColor: col.colorCode }}
+                    />
                     <span className="font-medium text-sm text-gray-900">{col.colorName}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Selected Variants Pill List */}
             <div className="border-t border-gray-200 pt-4 mt-4">
-              <p className="text-xs font-medium text-gray-500 mb-2">Active Variants:</p>
+              <p className="text-xs font-medium text-gray-500 mb-2">Active Color Variants:</p>
               <div className="flex flex-wrap gap-3">
                 {selectedColors.map((col, idx) => (
-                  <div key={idx} className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-xl bg-gray-50">
-                    <span className="w-4 h-4 rounded-full border border-gray-300 shadow-sm" style={{ backgroundColor: col.colorCode }} />
+                  <div
+                    key={col.colorId}
+                    className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-xl bg-gray-50"
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full border border-gray-300 shadow-sm"
+                      style={{ backgroundColor: col.colorCode }}
+                    />
                     <span className="font-medium text-sm text-gray-900">{col.colorName}</span>
-                    {col.isPrimaryVariant && <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded">Primary</span>}
-                    <button type="button" onClick={() => handleRemoveColor(idx)} className="text-gray-500 hover:text-red-600">
+                    {col.isPrimaryVariant && (
+                      <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded">
+                        Primary
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveColor(idx)}
+                      className="text-gray-500 hover:text-red-600 cursor-pointer"
+                    >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
@@ -466,129 +617,253 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
             </div>
           </div>
 
-          {/* Variant Configuration Tabs & Form Fields */}
+          {/* Active Color Tab: Sizes + Color Images */}
           {selectedColors.length > 0 && activeVariant && (
             <div className="space-y-6 border border-gray-200 rounded-2xl p-6 bg-gray-50/50">
-              {/* Tabs */}
               <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
                 {selectedColors.map((col, idx) => (
                   <button
-                    key={idx}
+                    key={col.colorId}
                     type="button"
                     onClick={() => setActiveTabIdx(idx)}
                     className={`px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                      activeTabIdx === idx ? 'bg-black text-white shadow-md' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
+                      activeTabIdx === idx
+                        ? 'bg-black text-white shadow-md'
+                        : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
                     }`}
                   >
-                    {col.colorName} ({col.files.length} imgs)
+                    {col.colorName} ({col.sizes.length} sizes · {col.files.length} imgs)
                   </button>
                 ))}
               </div>
 
-              {/* Variant Fields */}
               <div className="space-y-6 bg-white p-6 rounded-2xl border border-gray-200">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Quantity :</label>
-                    <input
-                      type="number"
-                      value={activeVariant.quantity}
-                      onChange={(e) => handleVariantChange('quantity', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Selling Price :</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={activeVariant.sellingPrice}
-                      onChange={(e) => handleVariantChange('sellingPrice', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Item Code :</label>
-                    <input
-                      type="text"
-                      value={activeVariant.itemCode}
-                      onChange={(e) => handleVariantChange('itemCode', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Sale Price :</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={activeVariant.salePrice}
-                      onChange={(e) => handleVariantChange('salePrice', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Discount :</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={activeVariant.discount}
-                      onChange={(e) => handleVariantChange('discount', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Cost :</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={activeVariant.cost}
-                      onChange={(e) => handleVariantChange('cost', e.target.value)}
-                      className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900"
-                    />
-                  </div>
-                </div>
-
-                {/* Primary Variant Checkbox */}
-                <div className="flex items-center gap-3 pt-2">
+                {/* Primary Color Checkbox */}
+                <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
                     checked={activeVariant.isPrimaryVariant}
-                    onChange={(e) => handleVariantChange('isPrimaryVariant', e.target.checked)}
+                    onChange={(e) => handleSetPrimaryColor(e.target.checked)}
                     className="w-5 h-5 accent-black rounded cursor-pointer"
-                    id={`update-primary-${activeTabIdx}`}
+                    id={`update-primary-color-${activeTabIdx}`}
                   />
-                  <label htmlFor={`update-primary-${activeTabIdx}`} className="text-sm font-medium text-gray-700 cursor-pointer">
-                    Set as Primary Variant (Default displayed card variant)
+                  <label
+                    htmlFor={`update-primary-color-${activeTabIdx}`}
+                    className="text-sm font-medium text-gray-700 cursor-pointer"
+                  >
+                    Set {activeVariant.colorName} as Primary Color Variant
                   </label>
                 </div>
 
-                {/* Image Upload / Management Box */}
+                {/* Multiple Sizes Under This Color */}
+                <div className="border border-gray-200 rounded-2xl p-5 space-y-4 bg-gray-50/40">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-base font-semibold text-gray-900">
+                        {activeVariant.colorName} — Sizes & Pricing
+                      </h4>
+                      <p className="text-xs text-gray-500">
+                        Edit existing sizes or add new size variants under {activeVariant.colorName}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddSizeRow}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-black text-white text-xs font-medium rounded-xl hover:bg-gray-800 transition-all cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Add Size
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {activeVariant.sizes.map((sizeRow, sIdx) => (
+                      <div
+                        key={sizeRow.id ?? `new-size-${sIdx}`}
+                        className="p-4 bg-white border border-gray-200 rounded-2xl space-y-4 shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                            Size #{sIdx + 1} {sizeRow.id ? `(ID: ${sizeRow.id})` : '(New)'}
+                          </span>
+                          <div className="flex items-center gap-4">
+                            <label className="flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`update-primary-size-${activeTabIdx}`}
+                                checked={sizeRow.isPrimary}
+                                onChange={() =>
+                                  handleSizeFieldChange(sIdx, 'isPrimary', true)
+                                }
+                                className="accent-black cursor-pointer"
+                              />
+                              Default Size
+                            </label>
+                            {activeVariant.sizes.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSizeRow(sIdx)}
+                                className="text-red-500 hover:text-red-700 cursor-pointer"
+                                title="Remove size"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Size :
+                            </label>
+                            <input
+                              type="text"
+                              value={sizeRow.size}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'size', e.target.value)
+                              }
+                              placeholder="e.g. 6, 7, 8 or Medium"
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Item Code :
+                            </label>
+                            <input
+                              type="text"
+                              value={sizeRow.itemCode}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'itemCode', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Quantity :
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={sizeRow.quantity}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'quantity', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Selling Price :
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={sizeRow.sellingPrice}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'sellingPrice', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Sale Price :
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={sizeRow.salePrice}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'salePrice', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Discount (%) :
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={sizeRow.discount}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'discount', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1">
+                              Cost :
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={sizeRow.cost}
+                              onChange={(e) =>
+                                handleSizeFieldChange(sIdx, 'cost', e.target.value)
+                              }
+                              className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Color-Level Image Upload / Management Box */}
                 <div className="border border-gray-200 rounded-2xl p-6 space-y-6">
                   <div className="text-center">
-                    <p className="font-semibold text-gray-900">{activeVariant.colorName} Variant Images</p>
-                    <p className="text-xs text-gray-500">Manage existing images or upload new ones</p>
+                    <p className="font-semibold text-gray-900">
+                      {activeVariant.colorName} Color Images
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      Images belong to {activeVariant.colorName} across all its sizes
+                    </p>
                   </div>
 
                   <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-200 rounded-2xl p-6 bg-sky-50/30 hover:bg-sky-50 transition-all cursor-pointer">
                     <Upload className="w-8 h-8 text-sky-500 mb-2" />
-                    <span className="text-sm font-semibold text-sky-600">Click to upload more images</span>
-                    <input type="file" multiple accept="image/*" onChange={handleFileSelect} className="hidden" />
+                    <span className="text-sm font-semibold text-sky-600">
+                      Click to upload more images
+                    </span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
                   </label>
 
-                  {/* Image Previews */}
                   <div className="space-y-3">
                     {activeVariant.files.map((fileObj, fIdx) => (
-                      <div key={fIdx} className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-white shadow-sm">
+                      <div
+                        key={fileObj.id ?? `img-${fIdx}`}
+                        className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-white shadow-sm"
+                      >
                         <div className="flex items-center gap-4">
-                          <img src={fileObj.preview} alt="preview" className="w-12 h-12 object-cover rounded-lg border" />
+                          <img
+                            src={fileObj.preview}
+                            alt="preview"
+                            className="w-12 h-12 object-cover rounded-lg border"
+                          />
                           <div>
-                            <p className="text-xs font-medium text-gray-500 truncate max-w-xs">{fileObj.imageUrl || fileObj.file?.name}</p>
+                            <p className="text-xs font-medium text-gray-500 truncate max-w-xs">
+                              {fileObj.imageUrl || fileObj.file?.name}
+                            </p>
                           </div>
                         </div>
 
@@ -599,11 +874,15 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
                               name={`update-primary-img-${activeTabIdx}`}
                               checked={fileObj.isPrimary}
                               onChange={() => handleSetPrimaryImage(fIdx)}
-                              className="accent-black"
+                              className="accent-black cursor-pointer"
                             />
                             Main Card Image
                           </label>
-                          <button type="button" onClick={() => handleRemoveFile(fIdx)} className="text-red-500 hover:text-red-700 cursor-pointer">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(fIdx)}
+                            className="text-red-500 hover:text-red-700 cursor-pointer"
+                          >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -640,14 +919,20 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
             <div className="bg-white rounded-3xl p-6 w-full max-w-md space-y-6 shadow-xl">
               <div className="flex justify-between items-center border-b border-gray-200 pb-4">
                 <h3 className="text-lg font-bold text-gray-900">Add New Master Color</h3>
-                <button onClick={() => setIsColorModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <button
+                  type="button"
+                  onClick={() => setIsColorModalOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleSaveNewColor} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Color Name :</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Color Name :
+                  </label>
                   <input
                     type="text"
                     value={newColorName}

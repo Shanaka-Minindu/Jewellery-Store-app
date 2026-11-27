@@ -13,8 +13,9 @@ import java.math.BigDecimal;
 @Builder
 public class CheckoutOrderItemReqDto {
     private Long productId;
-    private Long variantId;
+    private Long variantId; // ProductSizeVariant ID
     private String variantColor;
+    private String variantSize;
     private Integer quantity;
     private BigDecimal unitPrice;
 }

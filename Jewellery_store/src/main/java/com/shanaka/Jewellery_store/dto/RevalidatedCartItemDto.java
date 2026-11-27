@@ -12,11 +12,13 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @Builder
 public class RevalidatedCartItemDto {
-    private Long variantId;
+    private Long variantId; // ProductSizeVariant ID
     private Long productId;
     private String productTitle;
     private String colorName;
     private String colorCode;
+    private String size;
+    private String itemCode;
     private String imageUrl;
     private BigDecimal sellingPrice;
     private BigDecimal salePrice;

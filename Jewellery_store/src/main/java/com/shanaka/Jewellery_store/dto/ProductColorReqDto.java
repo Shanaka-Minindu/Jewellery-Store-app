@@ -1,33 +1,29 @@
 package com.shanaka.Jewellery_store.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.math.BigDecimal;
 import java.util.List;
 
-@Data
+@Getter
+@Setter
 public class ProductColorReqDto {
     @NotNull(message = "Color ID is required")
     private Long colorId;
 
-    @NotBlank(message = "Item Code is required")
-    private String itemCode;
-
-    @NotNull(message = "Quantity is required")
-    private Integer quantity;
-
-    @NotNull(message = "Selling price is required")
-    private BigDecimal sellingPrice;
-
-    private BigDecimal cost;
-    private BigDecimal discount;
-    private BigDecimal salePrice;
-
     @JsonProperty("isPrimary")
-    private boolean primary; // Marks if this variant is the primary display variant for the product
+    private boolean primary;
 
+    // Images belong to this color
+    @Valid
     private List<ProductImageReqDto> images;
+
+    // Sizes belong to this color
+    @NotEmpty(message = "At least one size variant is required for this color")
+    @Valid
+    private List<ProductSizeVariantReqDto> sizes;
 }

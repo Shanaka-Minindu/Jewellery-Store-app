@@ -1,13 +1,14 @@
-import { Gender } from './category';
+import { Gender } from "./category";
 
 export interface UpdateImageReqDto {
-  id?: number; // Present if already saved in DB
+  id?: number;
   imageUrl: string;
   isPrimary: boolean;
 }
 
-export interface UpdateVariantReqDto {
-  id?: number; // Present if already saved in DB
+export interface UpdateSizeVariantReqDto {
+  id?: number;
+  size?: string;
   itemCode: string;
   quantity: number;
   sellingPrice: number;
@@ -15,15 +16,20 @@ export interface UpdateVariantReqDto {
   discount?: number;
   salePrice?: number;
   isPrimary: boolean;
+}
+
+export interface UpdateVariantReqDto {
+  id?: number; // Color variant ID
   colorId: number;
+  isPrimary: boolean;
   images: UpdateImageReqDto[];
+  sizes: UpdateSizeVariantReqDto[];
 }
 
 export interface UpdateProductReqDto {
   title: string;
   description?: string;
   productFor: Gender;
-  size?: string;
   isNewArrival: boolean;
   hidePrice: boolean;
   categoryId: number;

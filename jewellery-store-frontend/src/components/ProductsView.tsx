@@ -42,6 +42,19 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [currentPage, setCurrentPage] = useState(0);
   const productsPerPage = 8;
 
+  const categoryParam = searchParams.get('category');
+
+useEffect(() => {
+  const parsedFromQuery = categoryParam ? Number(categoryParam) : undefined;
+  const nextCategoryId =
+    parsedFromQuery && !Number.isNaN(parsedFromQuery)
+      ? parsedFromQuery
+      : initialCategoryId;
+
+  setSelectedCategoryId(nextCategoryId);
+  setCurrentPage(0);
+}, [categoryParam, initialCategoryId]);
+
   // Fetch categories and colors on mount
   useEffect(() => {
     const loadMetaData = async () => {
@@ -60,7 +73,8 @@ console.log(pathname);
     };
     loadMetaData();
   }, []);
-
+console.log(gender)
+console.log(initialCategoryId)
   // Filter categories matching the current gender (supporting MALE/FEMALE and plural route params)
   const filteredCategories = categories.filter((cat) => {
     const catGender = cat.gender?.toLowerCase() || '';
@@ -99,7 +113,7 @@ console.log(pathname);
     };
 
     fetchProductsData();
-  }, [selectedCategoryId, selectedColorIds, minPrice, maxPrice, currentPage, gender, categories]);
+  }, [selectedCategoryId,initialCategoryId, selectedColorIds, minPrice, maxPrice, currentPage, gender, categories]);
 
   const handleCategoryClick = (catId: number) => {
     setSelectedCategoryId(catId);

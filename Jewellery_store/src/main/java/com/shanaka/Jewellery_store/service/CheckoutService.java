@@ -5,8 +5,6 @@ import com.shanaka.Jewellery_store.model.*;
 import com.shanaka.Jewellery_store.repo.*;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
-//import org.springframework.security.core.Authentication;
-//import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +23,7 @@ public class CheckoutService {
 
     private static final BigDecimal SINGLE_ITEM_SHIPPING_FEE = BigDecimal.valueOf(299);
 
-    private final ProductVariantRepo productVariantRepo;
+    private final ProductSizeVariantRepo productSizeVariantRepo;
     private final UserRepo userRepo;
     private final DeliveryInfoRepo deliveryInfoRepo;
     private final OtherBillAddressRepo otherBillAddressRepo;
@@ -33,47 +31,59 @@ public class CheckoutService {
     private final OrderRepo orderRepo;
 
     @Transactional(readOnly = true)
-    public List<RevalidatedCartItemDto> revalidateCartItems(List<Long> variantIds) {
-        if (variantIds == null || variantIds.isEmpty()) {
+    public List<RevalidatedCartItemDto> revalidateCartItems(List<Long> sizeVariantIds) {
+        if (sizeVariantIds == null || sizeVariantIds.isEmpty()) {
             return List.of();
         }
 
-        List<ProductVariant> variants = productVariantRepo.findAllById(variantIds);
-        Map<Long, ProductVariant> variantMap = variants.stream()
-                .collect(Collectors.toMap(ProductVariant::getId, Function.identity()));
+        List<ProductSizeVariant> sizeVariants = productSizeVariantRepo.findAllById(sizeVariantIds);
+        Map<Long, ProductSizeVariant> sizeVariantMap = sizeVariants.stream()
+                .collect(Collectors.toMap(ProductSizeVariant::getId, Function.identity()));
 
         List<RevalidatedCartItemDto> result = new ArrayList<>();
-        for (Long variantId : variantIds) {
-            ProductVariant variant = variantMap.get(variantId);
-            if (variant == null) {
+        for (Long sizeVariantId : sizeVariantIds) {
+            ProductSizeVariant sizeVariant = sizeVariantMap.get(sizeVariantId);
+            if (sizeVariant == null) {
                 continue;
             }
 
-            Product product = variant.getProduct();
-            BigDecimal effectivePrice = (variant.getSalePrice() != null
-                    && variant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
-                    ? variant.getSalePrice()
-                    : variant.getSellingPrice();
+            ProductColorVariant colorVariant = sizeVariant.getColorVariant();
+            Product product = colorVariant != null ? colorVariant.getProduct() : null;
+            if (product == null) {
+                continue;
+            }
 
-            String primaryImgUrl = variant.getImages().stream()
+            BigDecimal effectivePrice = (sizeVariant.getSalePrice() != null
+                    && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
+                    ? sizeVariant.getSalePrice()
+                    : sizeVariant.getSellingPrice();
+
+            List<ProductImage> colorImages = (colorVariant.getImages() != null)
+                    ? colorVariant.getImages()
+                    : List.of();
+
+            String primaryImgUrl = colorImages.stream()
                     .filter(ProductImage::isPrimary)
                     .map(ProductImage::getImageUrl)
                     .findFirst()
-                    .orElseGet(() -> variant.getImages().isEmpty()
+                    .orElseGet(() -> colorImages.isEmpty()
                             ? null
-                            : variant.getImages().get(0).getImageUrl());
+                            : colorImages.get(0).getImageUrl());
 
-            int stock = variant.getQuantity() != null ? variant.getQuantity() : 0;
+            int stock = sizeVariant.getQuantity() != null ? sizeVariant.getQuantity() : 0;
+            ProductColor color = colorVariant.getColor();
 
             result.add(RevalidatedCartItemDto.builder()
-                    .variantId(variant.getId())
+                    .variantId(sizeVariant.getId())
                     .productId(product.getId())
                     .productTitle(product.getTitle())
-                    .colorName(variant.getColor() != null ? variant.getColor().getColorName() : null)
-                    .colorCode(variant.getColor() != null ? variant.getColor().getColorCode() : null)
+                    .colorName(color != null ? color.getColorName() : null)
+                    .colorCode(color != null ? color.getColorCode() : null)
+                    .size(sizeVariant.getSize())
+                    .itemCode(sizeVariant.getItemCode())
                     .imageUrl(primaryImgUrl)
-                    .sellingPrice(variant.getSellingPrice())
-                    .salePrice(variant.getSalePrice())
+                    .sellingPrice(sizeVariant.getSellingPrice())
+                    .salePrice(sizeVariant.getSalePrice())
                     .effectivePrice(effectivePrice)
                     .availableQuantity(stock)
                     .available(stock > 0)
@@ -90,10 +100,9 @@ public class CheckoutService {
             throw new IllegalArgumentException("Cart items cannot be empty");
         }
 
-      //  User currentUser = getAuthenticatedUserOrNull();
+        // User currentUser = getAuthenticatedUserOrNull();
         User currentUser = null;
 
-        // Requirement 2: Save to delivery_info only if checked AND user is logged in
         if (req.isSaveForNextTime()) {
             if (currentUser == null) {
                 throw new IllegalStateException("Please sign in to save delivery information for next time");
@@ -111,7 +120,6 @@ public class CheckoutService {
             deliveryInfoRepo.save(deliveryInfo);
         }
 
-        // Requirement 5: Save separate billing address if requested
         OtherBillAddress savedBillingAddress = null;
         if (req.isUseDifferentBillingAddress() && req.getBillingAddress() != null) {
             BillingAddressReqDto b = req.getBillingAddress();
@@ -126,7 +134,6 @@ public class CheckoutService {
                     .build());
         }
 
-        // Build order items using current DB variant prices & calculate total item count
         BigDecimal subtotal = BigDecimal.ZERO;
         int totalItemQuantity = 0;
 
@@ -146,28 +153,44 @@ public class CheckoutService {
                 .build();
 
         for (CheckoutOrderItemReqDto itemReq : req.getItems()) {
-            ProductVariant variant = productVariantRepo.findById(itemReq.getVariantId())
-                    .orElseThrow(() -> new EntityNotFoundException("Product variant not found: " + itemReq.getVariantId()));
+            ProductSizeVariant sizeVariant = productSizeVariantRepo.findById(itemReq.getVariantId())
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Product size variant not found: " + itemReq.getVariantId()
+                    ));
 
-            int qty = itemReq.getQuantity() != null && itemReq.getQuantity() > 0 ? itemReq.getQuantity() : 1;
-            if (variant.getQuantity() < qty) {
-                throw new IllegalStateException("Insufficient stock for " + variant.getProduct().getTitle());
+            ProductColorVariant colorVariant = sizeVariant.getColorVariant();
+            Product product = colorVariant != null ? colorVariant.getProduct() : null;
+            if (product == null) {
+                throw new EntityNotFoundException("Parent product not found for variant: " + itemReq.getVariantId());
             }
 
-            BigDecimal unitPrice = (variant.getSalePrice() != null
-                    && variant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
-                    ? variant.getSalePrice()
-                    : variant.getSellingPrice();
+            int qty = itemReq.getQuantity() != null && itemReq.getQuantity() > 0 ? itemReq.getQuantity() : 1;
+            int availableQty = sizeVariant.getQuantity() != null ? sizeVariant.getQuantity() : 0;
+            if (availableQty < qty) {
+                throw new IllegalStateException("Insufficient stock for " + product.getTitle());
+            }
+
+            BigDecimal unitPrice = (sizeVariant.getSalePrice() != null
+                    && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
+                    ? sizeVariant.getSalePrice()
+                    : sizeVariant.getSellingPrice();
 
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
             subtotal = subtotal.add(lineTotal);
             totalItemQuantity += qty;
 
+            String resolvedColor = (itemReq.getVariantColor() != null && !itemReq.getVariantColor().isBlank())
+                    ? itemReq.getVariantColor().trim()
+                    : (colorVariant.getColor() != null ? colorVariant.getColor().getColorName() : "Default");
+
+            String resolvedSize = (itemReq.getVariantSize() != null && !itemReq.getVariantSize().isBlank())
+                    ? itemReq.getVariantSize().trim()
+                    : sizeVariant.getSize();
+
             OrderItem orderItem = OrderItem.builder()
-                    .product(variant.getProduct())
-                    .variantColor(itemReq.getVariantColor() != null
-                            ? itemReq.getVariantColor()
-                            : (variant.getColor() != null ? variant.getColor().getColorName() : "Default"))
+                    .product(product)
+                    .variantColor(resolvedColor)
+                    .variantSize(blankToNull(resolvedSize))
                     .quantity(qty)
                     .unitPrice(unitPrice)
                     .build();
@@ -175,7 +198,6 @@ public class CheckoutService {
             order.addOrderItem(orderItem);
         }
 
-        // Apply discount if valid and non-expired
         BigDecimal discountAmount = BigDecimal.ZERO;
         if (req.getDiscountCode() != null && !req.getDiscountCode().isBlank()) {
             DiscountCode discount = discountRepo.findByDiscountCodeIgnoreCase(req.getDiscountCode().trim())
@@ -190,7 +212,6 @@ public class CheckoutService {
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         }
 
-        // Requirement 4: Rs 299 for 1 item; FREE (Rs 0) for more than 1 item
         BigDecimal deliveryFee = totalItemQuantity == 1 ? SINGLE_ITEM_SHIPPING_FEE : BigDecimal.ZERO;
         BigDecimal discountedSubtotal = subtotal.subtract(discountAmount).max(BigDecimal.ZERO);
         BigDecimal finalTotal = discountedSubtotal.add(deliveryFee);
@@ -211,15 +232,6 @@ public class CheckoutService {
                 .message("Order created with PENDING status")
                 .build();
     }
-
-//    private User getAuthenticatedUserOrNull() {
-//        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-//        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
-//            return null;
-//        }
-//        String email = auth.getName();
-//        return userRepo.findByEmail(email).orElse(null);
-//    }
 
     private String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();

@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { checkoutService } from '@/services/checkoutService';
 import { RevalidatedCartItemDto } from '@/types/checkout';
-import { useCartStore } from '@/store/useCartStore'; // Adjust path to match your store
+import { useCartStore } from '@/store/useCartStore';
 import { BillingAddressSection } from './BillingAddressSection';
 import { CheckoutDisplayItem, OrderSummarySidebar } from './OrderSummarySidebar';
 import { CheckoutFormValues, checkoutSchema } from '@/schemas/checkoutSchema';
@@ -47,7 +47,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
     setValue,
     formState: { errors },
   } = useForm<CheckoutFormValues>({
-    resolver: zodResolver(checkoutSchema),
+    resolver: zodResolver(checkoutSchema) as any,
     defaultValues: {
       email: '',
       countryRegion: 'Sri Lanka',
@@ -77,7 +77,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   const paymentType = watch('paymentType');
   const useDifferentBilling = watch('useDifferentBillingAddress');
 
-  // Requirement 7: Revalidate cart item IDs against backend on page load
   useEffect(() => {
     const runRevalidation = async () => {
       const cartList = Array.isArray(rawCartItems) ? rawCartItems : [];
@@ -109,23 +108,29 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
     runRevalidation();
   }, [rawCartItems]);
 
-  // Merge cart items with revalidated price/stock data
-  const displayItems: CheckoutDisplayItem[] = useMemo(() => {
+  const displayItems: (CheckoutDisplayItem & { size?: string })[] = useMemo(() => {
     const cartList = Array.isArray(rawCartItems) ? rawCartItems : [];
     return cartList.map((raw: any) => {
       const variantId = raw.variantId ?? raw.id;
       const fresh = revalidatedMap[variantId];
       const latestPrice = fresh ? fresh.effectivePrice : raw.unitPrice ?? raw.price ?? 0;
-      const isAvailable = fresh ? fresh.available && raw.quantity <= fresh.availableQuantity : true;
+      const isAvailable = fresh
+        ? fresh.available && raw.quantity <= fresh.availableQuantity
+        : true;
+
+      const colorName = fresh?.colorName ?? raw.variantColor ?? raw.colorName ?? '';
+      const sizeValue = fresh?.size ?? raw.size ?? raw.variantSize ?? '';
+      const labelParts = [colorName, sizeValue ? `Size: ${sizeValue}` : ''].filter(Boolean);
 
       return {
         productId: fresh?.productId ?? raw.productId ?? 0,
         variantId,
-        title: fresh?.productTitle ?? raw.title ?? 'Jewellery Item',
-        variantLabel: fresh?.colorName ?? raw.variantColor ?? raw.colorName ?? '',
+        title: fresh?.productTitle ?? raw.title ?? raw.productTitle ?? 'Jewellery Item',
+        variantLabel: labelParts.join(' · '),
+        size: sizeValue || undefined,
         quantity: raw.quantity ?? 1,
         unitPrice: latestPrice,
-        imageUrl: fresh?.imageUrl ?? raw.imageUrl,
+        imageUrl: fresh?.imageUrl ?? raw.imageUrl ?? raw.image,
         available: isAvailable,
         revalidated: fresh,
       };
@@ -142,7 +147,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
     [displayItems]
   );
 
-  // Requirement 4: Rs 299 for 1 item; FREE (Rs 0) for more than 1 item
   const deliveryFee = totalItemCount === 0 ? 0 : totalItemCount === 1 ? 299 : 0;
 
   const discountAmount = useMemo(() => {
@@ -180,7 +184,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
     setValue('saveForNextTime', checked);
   };
 
-  // Requirement 6: Create order with PENDING status and prepare for payment gateway
   const onSubmit = async (values: CheckoutFormValues) => {
     if (displayItems.length === 0) {
       toast.error('Your cart is empty');
@@ -208,20 +211,36 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         paymentType: values.paymentType,
         discountCode: appliedDiscountCode,
         useDifferentBillingAddress: values.useDifferentBillingAddress,
-        billingAddress: values.useDifferentBillingAddress ? values.billingAddress : undefined,
-        items: displayItems.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          variantColor: item.variantLabel || 'Standard',
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-        })),
+        billingAddress:
+  values.useDifferentBillingAddress && values.billingAddress
+    ? {
+        firstName: values.billingAddress.firstName?.trim() ?? '',
+        lastName: values.billingAddress.lastName?.trim() ?? '',
+        address: values.billingAddress.address?.trim() ?? '',
+        addressLine2: values.billingAddress.addressLine2?.trim() || undefined,
+        city: values.billingAddress.city?.trim() ?? '',
+        postalCode: values.billingAddress.postalCode?.trim() || undefined,
+        phone: values.billingAddress.phone?.trim() ?? '',
+      }
+    : undefined,
+        items: displayItems.map((item) => {
+          const rawColor =
+            item.revalidated?.colorName ??
+            item.variantLabel.split(' · ')[0] ??
+            'Standard';
+          return {
+            productId: item.productId,
+            variantId: item.variantId,
+            variantColor: rawColor,
+            variantSize: item.size,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+          };
+        }),
       });
 
       toast.success(`Order #${orderRes.orderId} created (${orderRes.orderStatus})`);
       clearCart?.();
-
-      // Hook for next step: redirect to your payment gateway initiation route/URL using orderRes.orderId
       router.push(`/checkout/payment?orderId=${orderRes.orderId}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create order';
@@ -233,12 +252,10 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 bg-white">
-      {/* Left Column: Checkout Form */}
       <form
         onSubmit={handleSubmit(onSubmit)}
         className="lg:col-span-7 px-4 sm:px-10 py-8 space-y-7"
       >
-        {/* Contact & Sign In Link (Requirement 1) */}
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-gray-900">Contact</h2>
@@ -260,7 +277,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
         </section>
 
-        {/* Delivery Form */}
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-gray-900">Delivery</h2>
 
@@ -345,7 +361,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
             {errors.phone && <p className="text-xs text-red-600 mt-1">{errors.phone.message}</p>}
           </div>
 
-          {/* Save this information for next time (Requirement 2) */}
           <label className="flex items-center gap-2.5 pt-1 text-sm text-gray-700 cursor-pointer select-none">
             <input
               type="checkbox"
@@ -360,7 +375,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           </label>
         </section>
 
-        {/* Shipping Method (Requirement 4: Rs 299 for 1 item, FREE for >1 item) */}
         <section className="space-y-2.5">
           <h2 className="text-base font-semibold text-gray-900">Shipping method</h2>
           <div className="flex items-center justify-between p-4 border border-gray-900 bg-gray-50/60 rounded-xl text-sm">
@@ -378,7 +392,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           </div>
         </section>
 
-        {/* Payment Method */}
         <section className="space-y-2.5">
           <div>
             <h2 className="text-base font-semibold text-gray-900">Payment</h2>
@@ -423,7 +436,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           </div>
         </section>
 
-        {/* Billing Address (Requirement 5) */}
         <BillingAddressSection
           useDifferentBilling={useDifferentBilling}
           onToggleBilling={(val) => setValue('useDifferentBillingAddress', val)}
@@ -431,7 +443,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           errors={errors}
         />
 
-        {/* Submit Button */}
         <button
           type="submit"
           disabled={isSubmitting || isRevalidating || displayItems.length === 0}
@@ -447,7 +458,6 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         </div>
       </form>
 
-      {/* Right Column: Order Summary */}
       <div className="lg:col-span-5">
         <OrderSummarySidebar
           items={displayItems}

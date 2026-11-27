@@ -1,18 +1,26 @@
 package com.shanaka.Jewellery_store.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shanaka.Jewellery_store.model.Gender;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.List;
 
-@Data
+@Getter
+@Setter
 public class UpdateProductRequest {
     private String title;
     private String description;
     private Gender productFor;
-    private String size;
-    private boolean isNewArrival;
+
+    @JsonProperty("isNewArrival")
+    private boolean newArrival;
+
+    @JsonProperty("hidePrice")
     private boolean hidePrice;
+
     private Long categoryId;
-    private List<UpdateVariantDto> variants;
+    private List<UpdateColorVariantDto> variants = new ArrayList<>();
 }

@@ -1,10 +1,15 @@
 package com.shanaka.Jewellery_store.dto;
 
-import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 public class UpdateImageDto {
-    private Long id; // Null if it's a newly uploaded image
+    private Long id; // null for new image
     private String imageUrl;
-    private boolean isPrimary;
+
+    @JsonProperty("isPrimary")
+    private boolean primary;
 }

@@ -21,10 +21,10 @@ public class ProductImage {
     private String imageUrl;
 
     @Column(nullable = false, name = "is_primary")
-    private boolean isPrimary; // True = primary image for this variant's card/gallery
+    private boolean isPrimary;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "product_variant_id", nullable = false)
+    @JoinColumn(name = "color_variant_id", nullable = false)
     @JsonBackReference
-    private ProductVariant productVariant; // Links image directly to a specific product variant option
+    private ProductColorVariant colorVariant;
 }
