@@ -11,6 +11,7 @@ public class AllProductResDto {
     private String title;
     private boolean newArrival;
     private boolean hidePrice;
+    private boolean hidden;
     private AllProductImageDto primaryImg;
     private AllProductImageDto secondaryImg;
     private List<AllProVariants> allProVariants;

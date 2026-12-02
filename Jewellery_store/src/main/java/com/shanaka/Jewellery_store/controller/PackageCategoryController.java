@@ -1,0 +1,46 @@
+package com.shanaka.Jewellery_store.controller;
+
+import com.shanaka.Jewellery_store.dto.PackageCategoryReqDto;
+import com.shanaka.Jewellery_store.dto.PackageCategoryResDto;
+import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.service.PackageCategoryService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/package-categories")
+@RequiredArgsConstructor
+public class PackageCategoryController {
+
+    private final PackageCategoryService packageCategoryService;
+
+    @GetMapping
+    public ResponseEntity<List<PackageCategoryResDto>> getAll(
+            @RequestParam(required = false) Gender gender
+    ) {
+        return ResponseEntity.ok(packageCategoryService.getAllCategories(gender));
+    }
+
+    @PostMapping
+    public ResponseEntity<PackageCategoryResDto> create(@RequestBody PackageCategoryReqDto request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(packageCategoryService.createCategory(request));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PackageCategoryResDto> update(
+            @PathVariable Long id,
+            @RequestBody PackageCategoryReqDto request
+    ) {
+        return ResponseEntity.ok(packageCategoryService.updateCategory(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        packageCategoryService.deleteCategory(id);
+        return ResponseEntity.noContent().build();
+    }
+}

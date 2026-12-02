@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { productService } from "@/services/productService";
 import {
   DetailedProductView,
   ProductColorVariant,
+  ProductCustomizations,
+  ProductPriceBreakdown,
   ProductSizeVariant,
 } from "@/types/product";
 import { useCartStore } from "@/store/useCartStore";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+
 import Image from "next/image";
 import {
   Star,
@@ -21,14 +24,27 @@ import {
   Plus,
   Minus,
   Truck,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminProductDeleteAndEdit } from "@/components/ui/admin/adminProductDeleteAndEdit";
-import { da } from "zod/v4/locales";
+import {
+  buildPackageOptionsList,
+  FlattenedPackageOption,
+  PackageOptionSelector,
+} from "@/components/product/PackageOptionSelector";
 
 interface ProductViewContentProps {
   params: Promise<{ productId: string }>;
 }
+
+export const CHECKOUT_STORAGE_KEY = "meynora_checkout_data";
+
+const formatRs = (amount: number) =>
+  `Rs ${Number(amount || 0).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
 const getSizeFinalPrice = (sv: ProductSizeVariant): number => {
   if (sv.salePrice !== null && sv.salePrice !== undefined && Number(sv.salePrice) > 0) {
@@ -54,14 +70,23 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     null
   );
   const [selectedSizeVariant, setSelectedSizeVariant] = useState<ProductSizeVariant | null>(null);
+  const [selectedPackageKey, setSelectedPackageKey] = useState<string>("default");
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [showAllImages, setShowAllImages] = useState<boolean>(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
   const [isDescOpen, setIsDescOpen] = useState<boolean>(true);
   const [quantity, setQuantity] = useState<number>(1);
 
+  // Customization inputs state
+  const [frontMessage, setFrontMessage] = useState<string>("");
+  const [backMessage, setBackMessage] = useState<string>("");
+  const [additionalNotes, setAdditionalNotes] = useState<string>("");
+  const [uploadedImageBase64, setUploadedImageBase64] = useState<string>("");
+  const [uploadedImageName, setUploadedImageName] = useState<string>("");
+
   const { addToCart } = useCartStore();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     params.then((p) => setProductId(p.productId));
@@ -71,23 +96,34 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     if (!productId) return;
     const fetchProduct = async () => {
       try {
-        const data = await productService.getDetailedProductById(productId);
-        console.log(data);
+        const data = await productService.getDetailedProductByIdInAdmin(productId);
         setProduct(data);
 
-        if (data.variants && data.variants.length > 0) {
-          // Pick color variant containing the cheapest size overall (or first color variant)
-          let bestColor = data.variants[0];
-          let bestSize = pickCheapestSize(bestColor.sizeVariants || []);
+        const queryColorId = Number(searchParams.get("colorVariantId"));
+        const querySizeId = Number(searchParams.get("sizeVariantId"));
+        const queryPackageOptionId = Number(searchParams.get("packageOptionId"));
 
-          for (const cv of data.variants) {
-            const candidateSize = pickCheapestSize(cv.sizeVariants || []);
-            if (
-              candidateSize &&
-              (!bestSize || getSizeFinalPrice(candidateSize) < getSizeFinalPrice(bestSize))
-            ) {
-              bestColor = cv;
-              bestSize = candidateSize;
+        if (data.variants && data.variants.length > 0) {
+          const matchedColor =
+            (queryColorId && data.variants.find((cv) => cv.id === queryColorId)) ||
+            (querySizeId &&
+              data.variants.find((cv) => cv.sizeVariants?.some((sv) => sv.id === querySizeId)));
+
+          let bestColor = matchedColor || data.variants[0];
+          let bestSize =
+            (querySizeId && bestColor.sizeVariants?.find((sv) => sv.id === querySizeId)) ||
+            pickCheapestSize(bestColor.sizeVariants || []);
+
+          if (!matchedColor && !querySizeId) {
+            for (const cv of data.variants) {
+              const candidateSize = pickCheapestSize(cv.sizeVariants || []);
+              if (
+                candidateSize &&
+                (!bestSize || getSizeFinalPrice(candidateSize) < getSizeFinalPrice(bestSize))
+              ) {
+                bestColor = cv;
+                bestSize = candidateSize;
+              }
             }
           }
 
@@ -96,13 +132,30 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
           setSelectedImageIdx(0);
           setQuantity(1);
         }
+
+        const builtOptions = buildPackageOptionsList(data.packageCategories);
+        const matchedPkg =
+          queryPackageOptionId &&
+          builtOptions.find((opt) => !opt.isDefault && opt.packageOptionId === queryPackageOptionId);
+
+        setSelectedPackageKey(matchedPkg ? matchedPkg.key : "default");
       } catch (err) {
         console.error("Failed to load product details", err);
         toast.error("Failed to load product details.");
       }
     };
     fetchProduct();
-  }, [productId]);
+  }, [productId, searchParams]);
+
+  const packageOptions = useMemo(
+    () => buildPackageOptionsList(product?.packageCategories),
+    [product?.packageCategories]
+  );
+
+  const activePackage: FlattenedPackageOption = useMemo(
+    () => packageOptions.find((o) => o.key === selectedPackageKey) || packageOptions[0],
+    [packageOptions, selectedPackageKey]
+  );
 
   if (!product || !selectedColorVariant) {
     return (
@@ -121,18 +174,55 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const activeSize = selectedSizeVariant;
   const maxStock = activeSize ? activeSize.quantity ?? 0 : 0;
 
-  const hasSale =
-    activeSize?.salePrice !== null &&
-    activeSize?.salePrice !== undefined &&
-    Number(activeSize.salePrice) > 0;
-  const hasDiscount =
-    activeSize?.discount !== null &&
-    activeSize?.discount !== undefined &&
-    Number(activeSize.discount) > 0;
+  const sellingPrice = activeSize ? Number(activeSize.sellingPrice || 0) : 0;
+  const salePriceValue =
+    activeSize?.salePrice !== null && activeSize?.salePrice !== undefined
+      ? Number(activeSize.salePrice)
+      : 0;
+  const discountValue =
+    activeSize?.discount !== null && activeSize?.discount !== undefined
+      ? Number(activeSize.discount)
+      : 0;
 
-  const finalPrice = activeSize ? getSizeFinalPrice(activeSize) : 0;
+  const hasSale = salePriceValue > 0;
+  const hasDiscount = discountValue > 0;
 
-  // Color-level images (shared across all sizes of this color)
+  const basePrice = activeSize ? getSizeFinalPrice(activeSize) : 0;
+  const packageExtraPrice = Number(activePackage?.packagePrice || 0);
+
+  const allowFront = Boolean(product.allowFrontMessage);
+  const allowBack = Boolean(product.allowBackMessage);
+  const allowNotes = Boolean(product.allowAdditionalNotes);
+  const allowImgUpload = Boolean(product.allowImageUpload);
+
+  const hasEnteredMessage =
+    (allowFront && frontMessage.trim().length > 0) ||
+    (allowBack && backMessage.trim().length > 0);
+
+  const customMessageExtraPrice =
+    hasEnteredMessage && product.customMessagePrice ? Number(product.customMessagePrice) : 0;
+
+  const unitFinalPrice = basePrice + packageExtraPrice + customMessageExtraPrice;
+  const lineTotalPrice = unitFinalPrice * quantity;
+
+  const priceBreakdown: ProductPriceBreakdown = {
+    sellingPrice,
+    basePrice,
+    discountPercent: discountValue,
+    salePrice: salePriceValue,
+    packageExtraPrice,
+    customMessageExtraPrice,
+    unitFinalPrice,
+  };
+
+  const customizations: ProductCustomizations = {
+    frontMessage: allowFront ? frontMessage.trim() : undefined,
+    backMessage: allowBack ? backMessage.trim() : undefined,
+    additionalNotes: allowNotes ? additionalNotes.trim() : undefined,
+    uploadedImageBase64: allowImgUpload ? uploadedImageBase64 || undefined : undefined,
+    uploadedImageName: allowImgUpload ? uploadedImageName || undefined : undefined,
+  };
+
   const images = selectedColorVariant.images || [];
   const visibleImages = showAllImages ? images : images.slice(0, 5);
   const availableSizes = selectedColorVariant.sizeVariants || [];
@@ -154,25 +244,86 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     setQuantity(1);
   };
 
+  const handleCustomImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 3 * 1024 * 1024) {
+      toast.error("Please select an image smaller than 3MB.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        setUploadedImageBase64(reader.result);
+        setUploadedImageName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const persistCheckoutSnapshot = (mode: "cart" | "buy_now") => {
+    if (!activeSize) return;
+    const { key: _key, ...cleanPackageInfo } = activePackage;
+
+    const checkoutRecord = {
+      mode,
+      savedAt: new Date().toISOString(),
+      item: {
+        productId: product.id,
+        productTitle: product.title,
+        gender: product.productFor,
+        variantId: activeSize.id,
+        colorVariantId: selectedColorVariant.id,
+        colorName: selectedColorVariant.color.colorName,
+        colorCode: selectedColorVariant.color.colorCode,
+        size: activeSize.size || "",
+        quantity,
+        lineTotalPrice,
+        image: images[0]?.imageUrl || "",
+        maxStock,
+        packageOption: cleanPackageInfo,
+        customizations,
+        priceBreakdown,
+      },
+    };
+
+    try {
+      localStorage.setItem(CHECKOUT_STORAGE_KEY, JSON.stringify(checkoutRecord));
+    } catch (storageErr) {
+      console.error("Failed to persist checkout data to localStorage", storageErr);
+    }
+  };
+
   const handleAddToCart = () => {
     if (!activeSize || maxStock <= 0) {
       toast.error("Selected size/variant is out of stock.");
       return;
     }
+
+    const { key: _key, ...cleanPackageInfo } = activePackage;
+
     addToCart({
       productId: product.id,
       productTitle: product.title,
+      gender: product.productFor,
       variantId: activeSize.id,
       colorVariantId: selectedColorVariant.id,
       colorName: selectedColorVariant.color.colorName,
       colorCode: selectedColorVariant.color.colorCode,
       size: activeSize.size || "",
-      price: finalPrice,
+      price: unitFinalPrice,
+      basePrice,
       quantity,
       image: images[0]?.imageUrl || "",
       maxStock,
+      packageOption: cleanPackageInfo,
+      customizations,
+      priceBreakdown,
     });
 
+    persistCheckoutSnapshot("cart");
     toast.success("Added to cart successfully!");
   };
 
@@ -181,7 +332,16 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       toast.error("Selected size/variant is out of stock.");
       return;
     }
-    router.push(`/buy?productId=${product.id}&variantId=${activeSize.id}&qty=${quantity}`);
+
+    persistCheckoutSnapshot("buy_now");
+
+    const pkgParam =
+      !activePackage.isDefault && activePackage.packageOptionId
+        ? `&packageOptionId=${activePackage.packageOptionId}`
+        : "";
+    router.push(
+      `/buy?productId=${product.id}&variantId=${activeSize.id}&qty=${quantity}${pkgParam}`
+    );
   };
 
   async function deletePro(id: number) {
@@ -193,6 +353,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       toast.error("Product deleting error.");
     }
   }
+
+  console.log(product)
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
@@ -249,7 +411,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         )}
       </div>
 
-      {/* Right Column: Product Details, Color & Size Selection, Actions */}
+      {/* Right Column: Product Details, Color, Size, Package, Customizations & Actions */}
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-gray-900 uppercase">
@@ -274,31 +436,33 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         </div>
 
         {!product.hidePrice && activeSize && (
-          <div className="flex items-baseline gap-3">
-            <span className="text-2xl font-bold text-gray-900">
-              Rs{" "}
-              {finalPrice.toLocaleString("en-US", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </span>
-            {(hasSale || hasDiscount) && (
-              <span className="text-sm text-gray-400 line-through">
-                Rs{" "}
-                {Number(activeSize.sellingPrice).toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                })}
-              </span>
-            )}
-            {hasDiscount && !hasSale && (
-              <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-md font-bold">
-                {activeSize.discount}% OFF
-              </span>
-            )}
-            {hasSale && (
-              <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded-md font-bold uppercase">
-                Sale
-              </span>
+          <div className="space-y-1">
+            <div className="flex items-baseline gap-3">
+              <span className="text-2xl font-bold text-gray-900">{formatRs(unitFinalPrice)}</span>
+              {(hasSale || hasDiscount) && (
+                <span className="text-sm text-gray-400 line-through">
+                  {formatRs(sellingPrice)}
+                </span>
+              )}
+              {hasDiscount && !hasSale && (
+                <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-md font-bold">
+                  {discountValue}% OFF
+                </span>
+              )}
+              {hasSale && (
+                <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded-md font-bold uppercase">
+                  Sale
+                </span>
+              )}
+            </div>
+            {(packageExtraPrice > 0 || customMessageExtraPrice > 0) && (
+              <p className="text-xs text-gray-500">
+                Base: {formatRs(basePrice)}
+                {packageExtraPrice > 0 ? ` + Package: ${formatRs(packageExtraPrice)}` : ""}
+                {customMessageExtraPrice > 0
+                  ? ` + Custom Message: ${formatRs(customMessageExtraPrice)}`
+                  : ""}
+              </p>
             )}
           </div>
         )}
@@ -373,8 +537,122 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
           </div>
         )}
 
+        {/* Package Options (hidden automatically if product has no package options) */}
+        <PackageOptionSelector
+          options={packageOptions}
+          selectedKey={activePackage.key}
+          onSelect={(opt) => setSelectedPackageKey(opt.key)}
+        />
+
+        {/* Conditional Customer Customizations */}
+        {(allowFront || allowBack || allowNotes || allowImgUpload) && (
+          <div className="border border-gray-200 rounded-2xl p-4 space-y-4 bg-gray-50/50">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+                Personalization & Custom Options
+              </span>
+              {(allowFront || allowBack) &&
+                product.customMessagePrice !== undefined &&
+                Number(product.customMessagePrice) > 0 && (
+                  <span className="text-xs font-semibold text-gray-700 bg-white border border-gray-200 px-2.5 py-1 rounded-full">
+                    +{formatRs(Number(product.customMessagePrice))} message charge
+                  </span>
+                )}
+            </div>
+
+            {allowFront && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-gray-800">
+                  {product.frontMessageTitle || "Front Side Message"}
+                </label>
+                <input
+                  type="text"
+                  value={frontMessage}
+                  onChange={(e) => setFrontMessage(e.target.value)}
+                  placeholder="Enter front message..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                />
+              </div>
+            )}
+
+            {allowBack && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-gray-800">
+                  {product.backMessageTitle || "Back Side Message"}
+                </label>
+                <input
+                  type="text"
+                  value={backMessage}
+                  onChange={(e) => setBackMessage(e.target.value)}
+                  placeholder="Enter back message..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                />
+              </div>
+            )}
+
+            {allowNotes && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-gray-800">
+                  {product.additionalNotesTitle || "Additional Notes"}
+                </label>
+                <textarea
+                  rows={2}
+                  value={additionalNotes}
+                  onChange={(e) => setAdditionalNotes(e.target.value)}
+                  placeholder="Enter any extra instructions..."
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                />
+              </div>
+            )}
+
+            {allowImgUpload && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-gray-800">
+                  {product.uploadImageTitle || "Upload Custom Image"}
+                </label>
+                <div className="flex items-center gap-3">
+                  <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-dashed border-gray-300 hover:border-black rounded-xl text-xs font-medium text-gray-700 cursor-pointer transition-colors">
+                    <Upload className="w-4 h-4" />
+                    <span className="truncate">
+                      {uploadedImageName || "Choose an image file..."}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCustomImageChange}
+                      className="hidden"
+                    />
+                  </label>
+                  {uploadedImageBase64 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadedImageBase64("");
+                        setUploadedImageName("");
+                      }}
+                      className="px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                {uploadedImageBase64 && (
+                  <div className="pt-1 flex items-center gap-2.5">
+                    <img
+                      src={uploadedImageBase64}
+                      alt={uploadedImageName || "Uploaded preview"}
+                      className="w-12 h-12 rounded-lg object-cover border border-gray-200"
+                    />
+                    <span className="text-xs text-gray-600 truncate">{uploadedImageName}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center gap-2.5 text-xs text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-200">
-          <Truck className="w-4 h-4 text-gray-900 flex-shrink-0" />
+          <Truck className="w-4 h-4 text-gray-900 shrink-0" />
           <span>FREE SHIPPING WHEN YOU BUY MORE THAN 1 PRODUCT</span>
         </div>
 

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useCartStore } from '@/store/useCartStore';
+import { CartItem } from '@/types/product';
 import { Trash2, X, Plus, Minus } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -15,6 +16,14 @@ import {
 } from '@/components/ui/drawer';
 import { Button } from './ui/button';
 
+const getGenderRouteSegment = (gender?: string) => {
+  const g = gender?.toUpperCase();
+  if (g === 'MALE' || g === 'MEN') return 'MEN';
+  if (g === 'FEMALE' || g === 'WOMEN') return 'WOMEN';
+  if (g === 'UNISEX') return 'UNISEX';
+  return 'MEN';
+};
+
 export const CartDrawer = () => {
   const { items, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity } = useCartStore();
   const router = useRouter();
@@ -27,56 +36,112 @@ export const CartDrawer = () => {
     router.push('/store/check-out');
   };
 
+  const handleOpenProduct = (item: CartItem) => {
+    const params = new URLSearchParams();
+    if (item.colorVariantId) params.set('colorVariantId', String(item.colorVariantId));
+    if (item.variantId) params.set('sizeVariantId', String(item.variantId));
+    if (item.packageOption?.packageOptionId && !item.packageOption.isDefault) {
+      params.set('packageOptionId', String(item.packageOption.packageOptionId));
+    }
+
+    const genderSegment = getGenderRouteSegment(item.gender);
+    const query = params.toString();
+    setIsCartOpen(false);
+    router.push(`/store/${genderSegment}/${item.productId}${query ? `?${query}` : ''}`);
+  };
+
   return (
     <Drawer swipeDirection="right" open={isCartOpen} onOpenChange={setIsCartOpen}>
-      <DrawerContent className="max-h-fit bg-white p-6 flex flex-col sm:w-[450px] justify-between">
+      <DrawerContent className="h-screen max-h-dvh bg-white p-6 flex flex-col sm:w-[450px] overflow-hidden">
         {/* Top Header */}
-        <div>
-          <DrawerHeader className="flex flex-row justify-between items-center border-b border-gray-200 pb-4 px-0 pt-0">
-            <DrawerTitle className="text-base font-bold tracking-wider uppercase text-gray-900">
-              Your Cart ({totalItemsCount})
-            </DrawerTitle>
-            <DrawerClose>
+        <DrawerHeader className="shrink-0 flex flex-row justify-between items-center border-b border-gray-200 pb-4 px-0 pt-0">
+          <DrawerTitle className="text-base font-bold tracking-wider uppercase text-gray-900">
+            Your Cart ({totalItemsCount})
+          </DrawerTitle>
+          <DrawerClose>
             <Button
+              type="button"
               variant="ghost"
               size="lg"
               className="h-10 w-10 rounded-full"
             >
               <X className="h-6 w-6" />
             </Button>
-            </DrawerClose>
-          </DrawerHeader>
+          </DrawerClose>
+        </DrawerHeader>
 
-          {/* Cart Items List */}
-          {items.length === 0 ? (
-            <div className="py-24 text-center text-gray-500 font-medium text-sm">Your cart is currently empty.</div>
-          ) : (
-            <div className="space-y-6 overflow-y-auto  py-6">
-              {items.map((item) => (
-                <div key={item.variantId} className="flex items-start gap-4 pb-6 border-b border-gray-100 last:border-b-0">
-                  {/* Product Image */}
-                  <div className="relative w-20 h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-                    <Image src={item.image} alt={item.productTitle} fill className="object-cover" />
-                  </div>
+        {/* Scrollable Cart Items List */}
+        {items.length === 0 ? (
+          <div className="flex-1 flex items-center justify-center text-gray-500 font-medium text-sm">
+            Your cart is currently empty.
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-6 py-6 pr-1">
+            {items.map((item) => {
+              const pkg = item.packageOption;
+              const itemKey = `${item.variantId}-${pkg?.packageOptionId ?? 'default'}`;
 
-                  {/* Product Details */}
-                  <div className="flex-1 space-y-1">
-                    <h4 className="text-sm font-medium text-gray-900 leading-snug">{item.productTitle}</h4>
+              return (
+                <div
+                  key={itemKey}
+                  className="flex items-start gap-4 pb-6 border-b border-gray-100 last:border-b-0"
+                >
+                  {/* Clickable Product Image */}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenProduct(item)}
+                    className="relative w-20 h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer group"
+                  >
+                    <Image
+                      src={item.image || '/placeholder.png'}
+                      alt={item.productTitle}
+                      fill
+                      unoptimized
+                      className="object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </button>
+
+                  {/* Clickable Product & Variant/Package Details */}
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenProduct(item)}
+                      className="text-left text-sm font-medium text-gray-900 hover:underline leading-snug cursor-pointer block truncate"
+                    >
+                      {item.productTitle}
+                    </button>
                     <p className="text-xs text-gray-500">Color: {item.colorName}</p>
                     {item.size && <p className="text-xs text-gray-500">Size: {item.size}</p>}
+                    {pkg && (
+                      <p className="text-xs text-gray-600">
+                        Package:{' '}
+                        <span className="font-medium text-gray-800">{pkg.packageName}</span>{' '}
+                        <span className="text-gray-500">
+                          ({pkg.packagePrice > 0 ? `+Rs ${pkg.packagePrice.toLocaleString('en-US')}` : 'Free'})
+                        </span>
+                      </p>
+                    )}
 
                     {/* Quantity Stepper & Trash Icon Row */}
                     <div className="flex items-center justify-between pt-3">
                       <div className="flex items-center border border-gray-300 rounded-xl px-2 py-1 bg-white">
                         <button
-                          onClick={() => updateQuantity(item.variantId, item.quantity - 1)}
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.variantId, item.quantity - 1, pkg?.packageOptionId)
+                          }
                           className="text-gray-500 hover:text-black cursor-pointer p-1"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
-                        <span className="px-3 text-xs font-semibold text-gray-900">{item.quantity}</span>
+                        <span className="px-3 text-xs font-semibold text-gray-900">
+                          {item.quantity}
+                        </span>
                         <button
-                          onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.variantId, item.quantity + 1, pkg?.packageOptionId)
+                          }
                           disabled={item.quantity >= item.maxStock}
                           className="text-gray-500 hover:text-black cursor-pointer p-1 disabled:opacity-30"
                         >
@@ -85,7 +150,8 @@ export const CartDrawer = () => {
                       </div>
 
                       <button
-                        onClick={() => removeFromCart(item.variantId)}
+                        type="button"
+                        onClick={() => removeFromCart(item.variantId, pkg?.packageOptionId)}
                         className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer p-1"
                       >
                         <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -96,29 +162,39 @@ export const CartDrawer = () => {
                   {/* Price */}
                   <div className="text-right flex-shrink-0">
                     <span className="text-sm font-medium text-gray-900">
-                      Rs {(item.price * item.quantity).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      Rs{' '}
+                      {(item.price * item.quantity).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Footer Subtotal & Checkout */}
+        {/* Pinned Footer Subtotal & Checkout */}
         {items.length > 0 && (
-          <DrawerFooter className="border-t border-gray-200 pt-6 px-0 pb-2 space-y-4">
+          <DrawerFooter className="shrink-0 border-t border-gray-200 pt-5 px-0 pb-1 space-y-4 bg-white">
             <div className="space-y-1">
               <div className="flex justify-between items-center">
                 <span className="text-base font-normal text-gray-900">Subtotal</span>
                 <span className="text-base font-medium text-gray-900">
-                  Rs {totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} LKR
+                  Rs{' '}
+                  {totalPrice.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{' '}
+                  LKR
                 </span>
               </div>
               <p className="text-xs text-gray-500">Taxes and shipping calculated at checkout</p>
             </div>
 
             <button
+              type="button"
               onClick={handleCheckout}
               className="w-full py-4 bg-[#212121] text-white text-sm font-medium tracking-wide uppercase rounded-xl hover:bg-black transition-colors cursor-pointer text-center"
             >

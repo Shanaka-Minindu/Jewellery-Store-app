@@ -32,9 +32,18 @@ export const productService = {
     const response = await apiClient.post("/product", data);
     return response.data;
   },
+  getAllProductsForAdmin: async (filters: AllProductsReqWithFiltersDto): Promise<AllProductResDto[]> => {
+    const response = await apiClient.post<AllProductResDto[]>("/admin/products", filters);
+    return response.data;
+  },
 
   getAllProducts: async (filters: AllProductsReqWithFiltersDto): Promise<AllProductResDto[]> => {
     const response = await apiClient.post<AllProductResDto[]>("/products", filters);
+    return response.data;
+  },
+
+  getDetailedProductByIdInAdmin: async (productId: string): Promise<DetailedProductView> => {
+    const response = await apiClient.get<DetailedProductView>(`/admin/products/${productId}`);
     return response.data;
   },
 
@@ -47,11 +56,23 @@ export const productService = {
     productId: number,
     payload: UpdateProductReqDto
   ): Promise<DetailedProductView> => {
-    const response = await apiClient.put<DetailedProductView>(`/products/${productId}`, payload);
+    const response = await apiClient.put<DetailedProductView>(`/admin/products/${productId}`, payload);
     return response.data;
   },
 
   deleteProduct: async (productId: number): Promise<void> => {
-    await apiClient.delete<void>(`/products/${productId}`);
+    await apiClient.delete<void>(`/admin/products/${productId}`);
+  },
+
+  getRandom10Products: async (
+    gender: "MALE" | "FEMALE" | "UNISEX",
+    categoryId?: number | null
+  ): Promise<AllProductResDto[]> => {
+    const params: { gender: string; categoryId?: number } = { gender };
+    if (categoryId !== undefined && categoryId !== null && !Number.isNaN(categoryId)) {
+      params.categoryId = categoryId;
+    }
+    const response = await apiClient.get<AllProductResDto[]>("/products/random", { params });
+    return response.data;
   },
 };

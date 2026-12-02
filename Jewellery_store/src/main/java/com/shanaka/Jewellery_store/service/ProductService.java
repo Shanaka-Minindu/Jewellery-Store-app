@@ -2,10 +2,7 @@ package com.shanaka.Jewellery_store.service;
 
 import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.model.*;
-import com.shanaka.Jewellery_store.repo.CategoryRepo;
-import com.shanaka.Jewellery_store.repo.ColorRepo;
-import com.shanaka.Jewellery_store.repo.ProductRepo;
-import com.shanaka.Jewellery_store.repo.ReviewRepo;
+import com.shanaka.Jewellery_store.repo.*;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
@@ -34,6 +31,10 @@ public class ProductService {
     private ColorRepo colorRepo;
 
     @Autowired
+    private PackageCategoryRepo packageCategoryRepo;
+
+
+    @Autowired
     private ReviewRepo reviewRepo;
 
     @Autowired
@@ -44,14 +45,33 @@ public class ProductService {
         Category category = categoryRepo.findById(dto.getCategoryId())
                 .orElseThrow(() -> new EntityNotFoundException("Category not found with ID: " + dto.getCategoryId()));
 
+        BigDecimal messagePrice = dto.getCustomMessagePrice() != null
+                ? dto.getCustomMessagePrice()
+                : BigDecimal.ZERO;
+
         Product product = Product.builder()
                 .title(dto.getTitle())
                 .description(dto.getDescription())
                 .productFor(dto.getProductFor())
                 .isNewArrival(dto.isNewArrival())
                 .hidePrice(dto.isHidePrice())
+                .isHidden(dto.isHidden())
+                .frontMessageTitle(dto.getFrontMessageTitle())
+                .allowFrontMessage(dto.isAllowFrontMessage())
+                .backMessageTitle(dto.getBackMessageTitle())
+                .allowBackMessage(dto.isAllowBackMessage())
+                .allowAdditionalNotes(dto.isAllowAdditionalNotes())
+                .additionalNotesTitle(dto.getAdditionalNotesTitle())
+                .allowImageUpload(dto.isAllowImageUpload())
+                .uploadImageTitle(dto.getUploadImageTitle())
+                .customMessagePrice(messagePrice)
                 .category(category)
                 .build();
+
+        if (dto.getPackageCategoryIds() != null && !dto.getPackageCategoryIds().isEmpty()) {
+            List<PackageCategory> selectedPackages = packageCategoryRepo.findAllById(dto.getPackageCategoryIds());
+            product.setPackageCategories(selectedPackages);
+        }
 
         if (dto.getColors() != null) {
             for (ProductColorReqDto colorDto : dto.getColors()) {
@@ -64,7 +84,6 @@ public class ProductService {
                         .product(product)
                         .build();
 
-                // Images are attached to the COLOR variant
                 if (colorDto.getImages() != null) {
                     for (ProductImageReqDto imgDto : colorDto.getImages()) {
                         ProductImage image = ProductImage.builder()
@@ -76,7 +95,6 @@ public class ProductService {
                     }
                 }
 
-                // Sizes are attached to the COLOR variant
                 if (colorDto.getSizes() != null) {
                     for (ProductSizeVariantReqDto sizeDto : colorDto.getSizes()) {
                         ProductSizeVariant sizeVariant = ProductSizeVariant.builder()
@@ -107,7 +125,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<AllProductResDto> getAllProducts(AllProductsReqWithFiltersDto req) {
+    public List<AllProductResDto> getAllProducts(AllProductsReqWithFiltersDto req, boolean includeHidden) {
         int page = (req.getPageNumber() != null && req.getPageNumber() >= 0) ? req.getPageNumber() : 0;
         int size = (req.getProductsPerPage() != null && req.getProductsPerPage() > 0) ? req.getProductsPerPage() : 12;
 
@@ -115,6 +133,10 @@ public class ProductService {
 
         Specification<Product> spec = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            if (!includeHidden) {
+                predicates.add(criteriaBuilder.isFalse(root.get("isHidden")));
+            }
 
             Join<Product, ProductColorVariant> colorJoin = null;
             Join<ProductColorVariant, ProductSizeVariant> sizeJoin = null;
@@ -179,82 +201,19 @@ public class ProductService {
 
         List<Product> products = productRepo.findAll(spec, pageable).getContent();
 
-        return products.stream().map(product -> {
-            AllProductImageDto primaryImgDto = null;
-            AllProductImageDto secondaryImgDto = null;
-
-            ProductColorVariant displayColorVariant = product.getVariants().stream()
-                    .filter(ProductColorVariant::isPrimary)
-                    .findFirst()
-                    .orElse(product.getVariants().isEmpty() ? null : product.getVariants().get(0));
-
-            if (displayColorVariant != null && displayColorVariant.getImages() != null && !displayColorVariant.getImages().isEmpty()) {
-                ProductImage primaryImage = displayColorVariant.getImages().stream()
-                        .filter(ProductImage::isPrimary)
-                        .findFirst()
-                        .orElse(displayColorVariant.getImages().get(0));
-
-                primaryImgDto = AllProductImageDto.builder()
-                        .id(primaryImage.getId())
-                        .imageUrl(primaryImage.getImageUrl())
-                        .is_Primary(primaryImage.isPrimary())
-                        .build();
-
-                ProductImage secondaryImage = displayColorVariant.getImages().stream()
-                        .filter(img -> !Objects.equals(img.getId(), primaryImage.getId()))
-                        .findFirst()
-                        .orElse(null);
-
-                if (secondaryImage != null) {
-                    secondaryImgDto = AllProductImageDto.builder()
-                            .id(secondaryImage.getId())
-                            .imageUrl(secondaryImage.getImageUrl())
-                            .is_Primary(secondaryImage.isPrimary())
-                            .build();
-                }
-            }
-
-            List<AllProVariants> colorVariantDtos = product.getVariants().stream().map(cv -> {
-                ProductColor color = cv.getColor();
-                List<AllProSizeVariantDto> sizeDtos = cv.getSizeVariants().stream()
-                        .map(sv -> AllProSizeVariantDto.builder()
-                                .id(sv.getId())
-                                .size(sv.getSize())
-                                .itemCode(sv.getItemCode())
-                                .quantity(sv.getQuantity())
-                                .sellingPrice(sv.getSellingPrice())
-                                .discount(sv.getDiscount())
-                                .salePrice(sv.getSalePrice())
-                                .primary(sv.isPrimary())
-                                .build())
-                        .collect(Collectors.toList());
-
-                return AllProVariants.builder()
-                        .id(cv.getId())
-                        .colorId(color != null ? color.getId() : null)
-                        .colorName(color != null ? color.getColorName() : null)
-                        .colorCode(color != null ? color.getColorCode() : null)
-                        .primary(cv.isPrimary())
-                        .sizes(sizeDtos)
-                        .build();
-            }).collect(Collectors.toList());
-
-            return AllProductResDto.builder()
-                    .id(product.getId())
-                    .title(product.getTitle())
-                    .newArrival(product.isNewArrival())
-                    .hidePrice(product.isHidePrice())
-                    .primaryImg(primaryImgDto)
-                    .secondaryImg(secondaryImgDto)
-                    .allProVariants(colorVariantDtos)
-                    .build();
-        }).collect(Collectors.toList());
+        return products.stream()
+                .map(this::mapToAllProductResDto)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public DetailedProductView getProductById(Long productId) {
+    public DetailedProductView getProductById(Long productId, boolean allowHidden) {
         Product product = productRepo.findById(productId)
                 .orElseThrow(() -> new EntityNotFoundException("Product not found with ID: " + productId));
+
+        if (product.isHidden() && !allowHidden) {
+            throw new EntityNotFoundException("Product not found with ID: " + productId);
+        }
 
         List<Review> reviews = reviewRepo.findAllByProductId(productId);
 
@@ -265,8 +224,19 @@ public class ProductService {
                 .productFor(product.getProductFor())
                 .isNewArrival(product.isNewArrival())
                 .hidePrice(product.isHidePrice())
+                .isHidden(product.isHidden())
+                .frontMessageTitle(product.getFrontMessageTitle())
+                .allowFrontMessage(product.isAllowFrontMessage())
+                .backMessageTitle(product.getBackMessageTitle())
+                .allowBackMessage(product.isAllowBackMessage())
+                .additionalNotesTitle(product.getAdditionalNotesTitle())
+                .allowAdditionalNotes(product.isAllowAdditionalNotes())
+                .uploadImageTitle(product.getUploadImageTitle())
+                .allowImageUpload(product.isAllowImageUpload())
+                .customMessagePrice(product.getCustomMessagePrice())
                 .reviews(reviews)
                 .category(product.getCategory())
+                .packageCategories(product.getPackageCategories())
                 .variants(product.getVariants())
                 .build();
     }
@@ -287,6 +257,25 @@ public class ProductService {
         product.setProductFor(request.getProductFor());
         product.setNewArrival(request.isNewArrival());
         product.setHidePrice(request.isHidePrice());
+        product.setHidden(request.isHidden());
+        product.setFrontMessageTitle(request.getFrontMessageTitle());
+        product.setAllowFrontMessage(request.isAllowFrontMessage());
+        product.setBackMessageTitle(request.getBackMessageTitle());
+        product.setAllowBackMessage(request.isAllowBackMessage());
+        product.setUploadImageTitle(request.getUploadImageTitle());
+        product.setAllowImageUpload(request.isAllowImageUpload());
+        product.setAllowAdditionalNotes(request.isAllowAdditionalNotes());
+        product.setAdditionalNotesTitle(request.getAdditionalNotesTitle());
+        product.setCustomMessagePrice(
+                request.getCustomMessagePrice() != null ? request.getCustomMessagePrice() : BigDecimal.ZERO
+        );
+
+        if (request.getPackageCategoryIds() != null) {
+            List<PackageCategory> selectedPackages = request.getPackageCategoryIds().isEmpty()
+                    ? new ArrayList<>()
+                    : new ArrayList<>(packageCategoryRepo.findAllById(request.getPackageCategoryIds()));
+            product.setPackageCategories(selectedPackages);
+        }
 
         List<UpdateColorVariantDto> incomingColorDtos =
                 request.getVariants() != null ? request.getVariants() : List.of();
@@ -407,9 +396,8 @@ public class ProductService {
         }
 
         Product updatedProduct = productRepo.save(product);
-        return getProductById(updatedProduct.getId());
+        return getProductById(updatedProduct.getId(), true);
     }
-
     @Transactional
     public void deleteProduct(Long id) {
         Product product = productRepo.findById(id).orElse(null);
@@ -430,5 +418,92 @@ public class ProductService {
         }
 
         productRepo.delete(product);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AllProductResDto> getRandom10Products(Gender gender, Long categoryId) {
+        if (gender == null) {
+            throw new IllegalArgumentException("Gender is required");
+        }
+
+        List<Product> products = (categoryId != null)
+                ? productRepo.findRandom10ByGenderAndCategoryId(gender.name(), categoryId)
+                : productRepo.findRandom10ByGender(gender.name());
+
+        return products.stream()
+                .map(this::mapToAllProductResDto)
+                .collect(Collectors.toList());
+    }
+
+    private AllProductResDto mapToAllProductResDto(Product product) {
+        AllProductImageDto primaryImgDto = null;
+        AllProductImageDto secondaryImgDto = null;
+
+        ProductColorVariant displayColorVariant = product.getVariants().stream()
+                .filter(ProductColorVariant::isPrimary)
+                .findFirst()
+                .orElse(product.getVariants().isEmpty() ? null : product.getVariants().get(0));
+
+        if (displayColorVariant != null && displayColorVariant.getImages() != null && !displayColorVariant.getImages().isEmpty()) {
+            ProductImage primaryImage = displayColorVariant.getImages().stream()
+                    .filter(ProductImage::isPrimary)
+                    .findFirst()
+                    .orElse(displayColorVariant.getImages().get(0));
+
+            primaryImgDto = AllProductImageDto.builder()
+                    .id(primaryImage.getId())
+                    .imageUrl(primaryImage.getImageUrl())
+                    .is_Primary(primaryImage.isPrimary())
+                    .build();
+
+            ProductImage secondaryImage = displayColorVariant.getImages().stream()
+                    .filter(img -> !Objects.equals(img.getId(), primaryImage.getId()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (secondaryImage != null) {
+                secondaryImgDto = AllProductImageDto.builder()
+                        .id(secondaryImage.getId())
+                        .imageUrl(secondaryImage.getImageUrl())
+                        .is_Primary(secondaryImage.isPrimary())
+                        .build();
+            }
+        }
+
+        List<AllProVariants> colorVariantDtos = product.getVariants().stream().map(cv -> {
+            ProductColor color = cv.getColor();
+            List<AllProSizeVariantDto> sizeDtos = cv.getSizeVariants().stream()
+                    .map(sv -> AllProSizeVariantDto.builder()
+                            .id(sv.getId())
+                            .size(sv.getSize())
+                            .itemCode(sv.getItemCode())
+                            .quantity(sv.getQuantity())
+                            .sellingPrice(sv.getSellingPrice())
+                            .discount(sv.getDiscount())
+                            .salePrice(sv.getSalePrice())
+                            .primary(sv.isPrimary())
+                            .build())
+                    .collect(Collectors.toList());
+
+            return AllProVariants.builder()
+                    .id(cv.getId())
+                    .colorId(color != null ? color.getId() : null)
+                    .colorName(color != null ? color.getColorName() : null)
+                    .colorCode(color != null ? color.getColorCode() : null)
+                    .primary(cv.isPrimary())
+                    .sizes(sizeDtos)
+                    .build();
+        }).collect(Collectors.toList());
+
+        return AllProductResDto.builder()
+                .id(product.getId())
+                .title(product.getTitle())
+                .newArrival(product.isNewArrival())
+                .hidePrice(product.isHidePrice())
+                .hidden(product.isHidden())
+                .primaryImg(primaryImgDto)
+                .secondaryImg(secondaryImgDto)
+                .allProVariants(colorVariantDtos)
+                .build();
     }
 }

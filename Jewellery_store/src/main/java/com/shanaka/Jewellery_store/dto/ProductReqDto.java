@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Getter
@@ -19,8 +20,33 @@ public class ProductReqDto {
 
     private String description;
 
+    private List<Long> packageCategoryIds;
+
     @NotNull(message = "Product gender target is required")
     private Gender productFor;
+
+    @JsonProperty("isHidden")
+    private boolean hidden;
+
+    @JsonProperty("allowFrontMessage")
+    private boolean allowFrontMessage;
+
+    @JsonProperty("allowBackMessage")
+    private boolean allowBackMessage;
+
+    @JsonProperty("customMessagePrice")
+    private BigDecimal customMessagePrice;
+
+    @JsonProperty("allowImageUpload")
+    private boolean allowImageUpload;
+
+    @JsonProperty("allowAdditionalNotes")
+    private boolean allowAdditionalNotes;
+
+    private String frontMessageTitle;
+    private String backMessageTitle;
+    private String uploadImageTitle;
+    private String additionalNotesTitle;
 
     @JsonProperty("isNewArrival")
     private boolean newArrival;

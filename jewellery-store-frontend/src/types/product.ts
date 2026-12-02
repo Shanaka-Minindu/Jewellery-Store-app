@@ -1,3 +1,5 @@
+import { PackageCategoryResDto } from "./packageCategory";
+
 export interface MasterColor {
   id: number;
   colorName: string;
@@ -39,7 +41,18 @@ export interface ProductReqDto {
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
+  isHidden: boolean;
+  allowFrontMessage: boolean;
+  allowBackMessage: boolean;
+  allowImageUpload: boolean;
+  allowAdditionalNotes: boolean;
+  frontMessageTitle?: string;
+  backMessageTitle?: string;
+  uploadImageTitle?: string;
+  additionalNotesTitle?: string;
+  customMessagePrice: number;
   categoryId: number;
+  packageCategoryIds?: number[];
   colors: ProductColorReqDto[];
 }
 
@@ -50,8 +63,17 @@ export interface ProductFormValues {
   categoryId: number;
   isNewArrival: boolean;
   hidePrice: boolean;
+  isHidden: boolean;
+  allowAdditionalNotes:boolean;
+  allowImageUpload:boolean;
+  allowFrontMessage: boolean;
+  allowBackMessage: boolean;
+  frontMessageTitle?: string;
+  backMessageTitle?: string;
+  uploadImageTitle?: string;
+  additionalNotesTitle?: string;
+  customMessagePrice?: number | string;
 }
-
 export interface AllProductImageDto {
   id: number;
   imageUrl: string;
@@ -83,6 +105,8 @@ export interface AllProductResDto {
   title: string;
   newArrival: boolean;
   hidePrice: boolean;
+  hidden?: boolean;
+  isHidden?: boolean;
   primaryImg?: AllProductImageDto;
   secondaryImg?: AllProductImageDto;
   allProVariants: AllProVariants[];
@@ -142,29 +166,69 @@ export interface DetailedProductView {
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
+  isHidden?: boolean;
+  allowAdditionalNotes?:boolean;
+  allowImageUpload?:boolean;
+  allowFrontMessage?: boolean;
+  allowBackMessage?: boolean;
+  frontMessageTitle?: string;
+  backMessageTitle?: string;
+  uploadImageTitle?: string;
+  additionalNotesTitle?: string;
+  customMessagePrice?: number;
   category: {
     id: number;
     name: string;
     targetGender: Gender;
   };
   reviews: Review[];
+  packageCategories?: PackageCategoryResDto[];
   variants: ProductColorVariant[];
 }
 
 export interface CartItem {
   productId: number;
   productTitle: string;
+  gender?: Gender;
   variantId: number; // Size variant ID
   colorVariantId?: number;
   colorName: string;
   size: string;
-  colorCode: string;
-  price: number;
+  price: number; // Final unit price (basePrice + packageExtraPrice + customMessageExtraPrice)
+  basePrice?: number;
   quantity: number;
   image: string;
+  colorCode: string;
   maxStock: number;
+  packageOption?: SelectedPackageInfo;
+  customizations?: ProductCustomizations;
+  priceBreakdown?: ProductPriceBreakdown;
 }
-
+export interface ProductPriceBreakdown {
+  sellingPrice: number;
+  basePrice: number; // After product discount / salePrice
+  discountPercent: number;
+  salePrice: number;
+  packageExtraPrice: number;
+  customMessageExtraPrice: number;
+  unitFinalPrice: number;
+}
+export interface ProductCustomizations {
+  frontMessage?: string;
+  backMessage?: string;
+  additionalNotes?: string;
+  uploadedImageBase64?: string;
+  uploadedImageName?: string;
+}
+export interface SelectedPackageInfo {
+  isDefault?: boolean;
+  packageCategoryId?: number;
+  packageCategoryTitle?: string;
+  packageOptionId?: number | null;
+  optionName?: string;
+  packagePrice?: number;
+  imageUrl?: string;
+}
 export type Gender = "MALE" | "FEMALE" | "UNISEX";
 
 export interface CategoryReqDto {

@@ -1,10 +1,9 @@
 package com.shanaka.Jewellery_store.dto;
 
+import com.shanaka.Jewellery_store.model.OrderStatus;
+import com.shanaka.Jewellery_store.model.PaymentStatus;
 import com.shanaka.Jewellery_store.model.PaymentType;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.util.List;
 
@@ -13,7 +12,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class CheckoutOrderReqDto {
-    private String email; // Optional contact email if needed
+    private String email;
     private String firstName;
     private String lastName;
     private String address;
@@ -24,6 +23,8 @@ public class CheckoutOrderReqDto {
 
     private boolean saveForNextTime;
     private PaymentType paymentType;
+    private OrderStatus orderStatus;
+    private PaymentStatus paymentStatus;
     private String discountCode;
 
     private boolean useDifferentBillingAddress;

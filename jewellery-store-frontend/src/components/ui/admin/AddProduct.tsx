@@ -1,21 +1,24 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { CategoryResDto } from '@/types/category';
-import { productService } from '@/services/productService';
-import { colorService } from '@/services/colorService';
-import { toast } from 'sonner';
-import { Trash2, Upload, X, Plus } from 'lucide-react';
-import { productFormSchema } from '@/schemas/productSchema';
+import React, { useEffect, useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CategoryResDto } from "@/types/category";
+import { PackageCategoryResDto } from "@/types/packageCategory";
+import { productService } from "@/services/productService";
+import { colorService } from "@/services/colorService";
+import { packageCategoryService } from "@/services/packageCategoryService";
+import { toast } from "sonner";
+import { Trash2, Upload, X, Plus, Package, MessageSquareText, Bold } from "lucide-react";
+import { productFormSchema } from "@/schemas/productSchema";
 import {
+  Gender,
   MasterColor,
   ProductColorReqDto,
   ProductFormValues,
   ProductReqDto,
   ProductSizeVariantReqDto,
-} from '@/types/product';
+} from "@/types/product";
 
 interface AddProductProps {
   categories: CategoryResDto[];
@@ -53,13 +56,13 @@ interface SelectedColorVariant {
 
 const createEmptySizeEntry = (isPrimary = false): SizeEntryDraft => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  size: '',
-  itemCode: '',
-  quantity: '',
-  sellingPrice: '',
-  cost: '',
-  discount: '',
-  salePrice: '',
+  size: "",
+  itemCode: "",
+  quantity: "",
+  sellingPrice: "",
+  cost: "",
+  discount: "",
+  salePrice: "",
   isPrimary,
 });
 
@@ -75,6 +78,14 @@ const createEmptyColorVariant = (
   sizes: [createEmptySizeEntry(true)],
 });
 
+const matchesProductGender = (itemGender: Gender | string | undefined, selectedGender?: Gender) => {
+  if (!selectedGender) return true;
+  const g = itemGender?.toUpperCase();
+  if (selectedGender === "MALE") return g === "MALE" || g === "UNISEX";
+  if (selectedGender === "FEMALE") return g === "FEMALE" || g === "UNISEX";
+  return g === "UNISEX";
+};
+
 export const AddProduct: React.FC<AddProductProps> = ({
   categories,
   onSubmitAction,
@@ -83,14 +94,36 @@ export const AddProduct: React.FC<AddProductProps> = ({
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema) as any,
     defaultValues: {
       isNewArrival: false,
       hidePrice: false,
+      isHidden: false,
+      allowFrontMessage: false,
+      allowBackMessage: false,
+      allowAdditionalNotes:false,
+  allowImageUpload:false,
+  frontMessageTitle: "",
+  backMessageTitle: "",
+  uploadImageTitle: "",
+  additionalNotesTitle: "",
+      customMessagePrice: "",
     },
   });
+
+  const selectedGender = watch("productFor") as Gender | undefined;
+  const allowFrontMessage = watch("allowFrontMessage");
+  const allowBackMessage = watch("allowBackMessage");
+  const allowImageUpload = watch("allowImageUpload");
+  const allowAdditionalNotes= watch("allowAdditionalNotes");
+  const hasAnyCustomMessage = Boolean(allowFrontMessage || allowBackMessage||allowAdditionalNotes||allowImageUpload);
+
+  const [packageCategories, setPackageCategories] = useState<PackageCategoryResDto[]>([]);
+  const [selectedPackageCategoryIds, setSelectedPackageCategoryIds] = useState<number[]>([]);
 
   const [masterColors, setMasterColors] = useState<MasterColor[]>([]);
   const [selectedColors, setSelectedColors] = useState<SelectedColorVariant[]>([]);
@@ -99,26 +132,62 @@ export const AddProduct: React.FC<AddProductProps> = ({
 
   // Modal State for adding a new global color
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newColorName, setNewColorName] = useState('');
-  const [newColorCode, setNewColorCode] = useState('#000000');
+  const [newColorName, setNewColorName] = useState("");
+  const [newColorCode, setNewColorCode] = useState("#000000");
   const [isCreatingColor, setIsCreatingColor] = useState(false);
 
   useEffect(() => {
-    const fetchColors = async () => {
+    const loadInitialData = async () => {
       try {
-        const data = await colorService.getColors();
-        setMasterColors(data);
+        const [colorsData, pkgData] = await Promise.all([
+          colorService.getColors(),
+          packageCategoryService.getAll(),
+        ]);
+        setMasterColors(colorsData);
+        setPackageCategories(pkgData);
       } catch (error) {
-        console.error('Failed to fetch colors', error);
-        toast.error('Failed to load available colors.');
+        console.error("Failed to load colors or package categories", error);
+        toast.error("Failed to load colors or package categories.");
       }
     };
-    fetchColors();
+    loadInitialData();
   }, []);
+
+  const filteredCategories = useMemo(
+    () => categories.filter((cat) => matchesProductGender(cat.gender, selectedGender)),
+    [categories, selectedGender]
+  );
+
+  const filteredPackageCategories = useMemo(
+    () => packageCategories.filter((pkg) => matchesProductGender(pkg.gender, selectedGender)),
+    [packageCategories, selectedGender]
+  );
+
+  // When gender changes, clear mismatched category and package selections
+  useEffect(() => {
+    if (!selectedGender) return;
+    setValue("categoryId", "" as any);
+    setSelectedPackageCategoryIds((prev) =>
+      prev.filter((id) => filteredPackageCategories.some((pkg) => pkg.id === id))
+    );
+  }, [selectedGender, setValue, filteredPackageCategories]);
+
+  // Reset custom message price to 0 when both front & back options are unchecked
+  useEffect(() => {
+    if (!hasAnyCustomMessage) {
+      setValue("customMessagePrice", 0);
+    }
+  }, [hasAnyCustomMessage, setValue]);
+
+  const handleTogglePackageCategory = (pkgId: number) => {
+    setSelectedPackageCategoryIds((prev) =>
+      prev.includes(pkgId) ? prev.filter((id) => id !== pkgId) : [...prev, pkgId]
+    );
+  };
 
   const handleSelectColor = (masterColor: MasterColor) => {
     if (selectedColors.some((c) => c.colorId === masterColor.id)) {
-      toast.error('This color is already added to the product.');
+      toast.error("This color is already added to the product.");
       return;
     }
 
@@ -151,7 +220,6 @@ export const AddProduct: React.FC<AddProductProps> = ({
     );
   };
 
-  // --- Size Variant Helpers for Active Color Tab ---
   const handleAddSizeRow = () => {
     setSelectedColors((prev) =>
       prev.map((col, idx) => {
@@ -170,7 +238,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
       prev.map((col, idx) => {
         if (idx !== activeTabIdx) return col;
         if (col.sizes.length <= 1) {
-          toast.error('At least one size entry is required per color.');
+          toast.error("At least one size entry is required per color.");
           return col;
         }
         const filtered = col.sizes.filter((_, i) => i !== sizeIdx);
@@ -191,7 +259,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
       prev.map((col, idx) => {
         if (idx !== activeTabIdx) return col;
         const updatedSizes = col.sizes.map((s, i) => {
-          if (field === 'isPrimary' && value === true) {
+          if (field === "isPrimary" && value === true) {
             return { ...s, isPrimary: i === sizeIdx };
           }
           if (i === sizeIdx) {
@@ -204,11 +272,10 @@ export const AddProduct: React.FC<AddProductProps> = ({
     );
   };
 
-  // --- Color-Level Image Helpers ---
   const handleSaveNewColor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newColorName.trim()) {
-      toast.error('Please enter a color name.');
+      toast.error("Please enter a color name.");
       return;
     }
 
@@ -228,13 +295,13 @@ export const AddProduct: React.FC<AddProductProps> = ({
       setSelectedColors(nextList);
       setActiveTabIdx(nextList.length - 1);
 
-      toast.success('New color added successfully!');
+      toast.success("New color added successfully!");
       setIsModalOpen(false);
-      setNewColorName('');
-      setNewColorCode('#000000');
+      setNewColorName("");
+      setNewColorCode("#000000");
     } catch (error: any) {
-      console.error('Failed to add color', error);
-      toast.error(error.response?.data?.message || 'Failed to create color.');
+      console.error("Failed to add color", error);
+      toast.error(error.response?.data?.message || "Failed to create color.");
     } finally {
       setIsCreatingColor(false);
     }
@@ -287,7 +354,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
 
   const onFormSubmit = async (formValues: ProductFormValues) => {
     if (selectedColors.length === 0) {
-      toast.error('Please select at least one color variant with images and sizes.');
+      toast.error("Please select at least one color variant with images and sizes.");
       return;
     }
 
@@ -306,31 +373,39 @@ export const AddProduct: React.FC<AddProductProps> = ({
 
       for (const sizeEntry of colorGroup.sizes) {
         if (!sizeEntry.itemCode.trim()) {
-          toast.error(`Item Code is required for ${colorGroup.colorName} (${sizeEntry.size || 'size'}).`);
+          toast.error(`Item Code is required for ${colorGroup.colorName} (${sizeEntry.size || "size"}).`);
           setActiveTabIdx(cIdx);
           return;
         }
-        if (sizeEntry.quantity === '' || Number(sizeEntry.quantity) < 0) {
-          toast.error(`Valid quantity is required for ${colorGroup.colorName} (${sizeEntry.size || 'size'}).`);
+        if (sizeEntry.quantity === "" || Number(sizeEntry.quantity) < 0) {
+          toast.error(`Valid quantity is required for ${colorGroup.colorName} (${sizeEntry.size || "size"}).`);
           setActiveTabIdx(cIdx);
           return;
         }
-        if (sizeEntry.sellingPrice === '' || Number(sizeEntry.sellingPrice) <= 0) {
-          toast.error(`Valid selling price is required for ${colorGroup.colorName} (${sizeEntry.size || 'size'}).`);
+        if (sizeEntry.sellingPrice === "" || Number(sizeEntry.sellingPrice) <= 0) {
+          toast.error(`Valid selling price is required for ${colorGroup.colorName} (${sizeEntry.size || "size"}).`);
           setActiveTabIdx(cIdx);
           return;
         }
       }
     }
 
+    const frontAllowed = Boolean(formValues.allowFrontMessage);
+    const backAllowed = Boolean(formValues.allowBackMessage);
+    const imageUploadAllow = Boolean(formValues.allowImageUpload);
+    const additionalNotesAllow = Boolean(formValues.additionalNotesTitle);
+    const parsedMessagePrice =
+      frontAllowed || backAllowed ||imageUploadAllow ||additionalNotesAllow
+        ? Math.max(0, Number(formValues.customMessagePrice || 0))
+        : 0;
+
     setIsUploading(true);
-    const toastId = toast.loading('Uploading color images to S3 and saving product...');
+    const toastId = toast.loading("Uploading color images to S3 and saving product...");
 
     try {
       const formattedColors: ProductColorReqDto[] = [];
 
       for (const colorGroup of selectedColors) {
-        // Upload color-level images once per color
         const uploadedImages = [];
         for (const fileObj of colorGroup.files) {
           let fileUrl = fileObj.uploadedUrl;
@@ -348,9 +423,9 @@ export const AddProduct: React.FC<AddProductProps> = ({
           itemCode: s.itemCode.trim(),
           quantity: Number(s.quantity),
           sellingPrice: Number(s.sellingPrice),
-          cost: s.cost !== '' ? Number(s.cost) : undefined,
-          discount: s.discount !== '' ? Number(s.discount) : undefined,
-          salePrice: s.salePrice !== '' ? Number(s.salePrice) : undefined,
+          cost: s.cost !== "" ? Number(s.cost) : undefined,
+          discount: s.discount !== "" ? Number(s.discount) : undefined,
+          salePrice: s.salePrice !== "" ? Number(s.salePrice) : undefined,
           isPrimary: Boolean(s.isPrimary),
         }));
 
@@ -363,15 +438,31 @@ export const AddProduct: React.FC<AddProductProps> = ({
       }
 
       const payload: ProductReqDto = {
-        ...formValues,
+        title: formValues.title,
+        description: formValues.description,
+        productFor: formValues.productFor,
+        isNewArrival: Boolean(formValues.isNewArrival),
+        hidePrice: Boolean(formValues.hidePrice),
+        isHidden: Boolean(formValues.isHidden),
+        allowFrontMessage: frontAllowed,
+        allowBackMessage: backAllowed,
+        customMessagePrice: parsedMessagePrice,
+        categoryId: Number(formValues.categoryId),
+        packageCategoryIds: selectedPackageCategoryIds,
         colors: formattedColors,
+        allowImageUpload: imageUploadAllow,
+        allowAdditionalNotes: additionalNotesAllow,
+        additionalNotesTitle:formValues.additionalNotesTitle,
+        backMessageTitle:formValues.backMessageTitle,
+        frontMessageTitle:formValues.frontMessageTitle,
+        uploadImageTitle:formValues.uploadImageTitle
       };
 
       await onSubmitAction(payload);
-      toast.success('Product created successfully!', { id: toastId });
+      toast.success("Product created successfully!", { id: toastId });
     } catch (error: any) {
       console.error(error);
-      toast.error(error.response?.data?.message || 'Failed to create product.', { id: toastId });
+      toast.error(error.response?.data?.message || "Failed to create product.", { id: toastId });
     } finally {
       setIsUploading(false);
     }
@@ -389,7 +480,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
           <label className="block text-sm font-medium text-gray-700 mb-2">Product Title :</label>
           <input
             type="text"
-            {...register('title')}
+            {...register("title")}
             className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
             placeholder="Enter product title..."
           />
@@ -402,19 +493,19 @@ export const AddProduct: React.FC<AddProductProps> = ({
             Product Description :
           </label>
           <textarea
-            {...register('description')}
+            {...register("description")}
             rows={3}
             className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
             placeholder="Enter description..."
           />
         </div>
 
-        {/* Product For, Is New Arrival, Hide Price, Category */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+        {/* Product For & Gender-Filtered Product Category */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Product For :</label>
             <select
-              {...register('productFor')}
+              {...register("productFor")}
               defaultValue=""
               className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer"
             >
@@ -435,14 +526,15 @@ export const AddProduct: React.FC<AddProductProps> = ({
               Product Category :
             </label>
             <select
-              {...register('categoryId')}
+              {...register("categoryId")}
               defaultValue=""
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer"
+              disabled={!selectedGender}
+              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer disabled:bg-gray-50 disabled:text-gray-400"
             >
               <option value="" disabled>
-                Select category...
+                {selectedGender ? "Select category..." : "Select Product For first..."}
               </option>
-              {categories.map((cat) => (
+              {filteredCategories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.title} ({cat.gender})
                 </option>
@@ -454,12 +546,71 @@ export const AddProduct: React.FC<AddProductProps> = ({
           </div>
         </div>
 
+        {/* Allowed Package Categories (Gender-Filtered Multi-Select Checkboxes) */}
+        <div className="border border-gray-200 rounded-2xl p-6 space-y-3 bg-gray-50/40">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Package className="w-4 h-4 text-gray-800" />
+              <h3 className="text-base font-semibold text-gray-900">
+                Allowed Package Categories :
+              </h3>
+            </div>
+            {selectedGender && (
+              <span className="text-xs text-gray-500">
+                Showing {selectedGender === "UNISEX" ? "UNISEX" : `${selectedGender} & UNISEX`} collections
+              </span>
+            )}
+          </div>
+
+          {!selectedGender ? (
+            <p className="text-xs text-gray-400 py-2">
+              Select a target gender (&ldquo;Product For&rdquo;) above to view matching package categories.
+            </p>
+          ) : filteredPackageCategories.length === 0 ? (
+            <p className="text-xs text-gray-400 py-2">
+              No package categories available for this gender.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
+              {filteredPackageCategories.map((pkg) => {
+                const checked = selectedPackageCategoryIds.includes(pkg.id);
+                return (
+                  <label
+                    key={pkg.id}
+                    className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      checked
+                        ? "border-black bg-white shadow-2xs"
+                        : "border-gray-200 bg-white/70 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleTogglePackageCategory(pkg.id)}
+                        className="w-4 h-4 accent-black rounded cursor-pointer"
+                      />
+                      <div className="truncate">
+                        <p className="text-sm font-medium text-gray-900 truncate">{pkg.title}</p>
+                        <p className="text-[11px] text-gray-500">
+                          {pkg.gender} · {pkg.options?.length ?? 0} options
+                        </p>
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Visibility & Display Flags */}
         <div className="flex flex-wrap gap-8 items-center">
           <div className="flex items-center gap-3">
             <label className="text-sm font-medium text-gray-700">Is New Arrivals :</label>
             <input
               type="checkbox"
-              {...register('isNewArrival')}
+              {...register("isNewArrival")}
               className="w-5 h-5 accent-black rounded cursor-pointer"
             />
           </div>
@@ -467,9 +618,151 @@ export const AddProduct: React.FC<AddProductProps> = ({
             <label className="text-sm font-medium text-gray-700">Hide Price :</label>
             <input
               type="checkbox"
-              {...register('hidePrice')}
+              {...register("hidePrice")}
               className="w-5 h-5 accent-black rounded cursor-pointer"
             />
+          </div>
+          <div className="flex items-center gap-3">
+            <label className="text-sm font-medium text-gray-700">Hide Product (Storefront) :</label>
+            <input
+              type="checkbox"
+              {...register("isHidden")}
+              className="w-5 h-5 accent-black rounded cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* Packaging Custom Messages & Extra Price */}
+        <div className="border border-gray-200 rounded-2xl p-6 space-y-4 bg-gray-50/40">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <MessageSquareText className="w-4 h-4 text-gray-800" />
+              <h3 className="text-base font-semibold text-gray-900">
+                Packaging Custom Message Options :
+              </h3>
+            </div>
+            <span className="text-xs text-gray-500">
+              Controls whether front/back message inputs appear on the product page
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 items-end">
+            <div className="border border-gray-300 rounded-xl p-4">
+            <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("allowFrontMessage")}
+                className="w-4 h-4 accent-black rounded cursor-pointer"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Front Side Message</p>
+                <p className="text-[11px] text-gray-500">Allow customer message on front</p>
+              </div>
+            </label>
+            <div className="mt-3">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Front side Message Title :</label>
+          <input
+            type="text"
+            {...register("frontMessageTitle")}
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+            placeholder="Enter Front side Message Title"
+          />
+          {errors.frontMessageTitle && <p className="text-xs text-red-500 mt-1">{errors.frontMessageTitle.message}</p>}
+        </div>
+            </div>
+           
+            <div className="border border-gray-300 rounded-xl p-4">
+          <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("allowBackMessage")}
+                className="w-4 h-4 accent-black rounded cursor-pointer"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Back Side Message</p>
+                <p className="text-[11px] text-gray-500">Allow customer message on back</p>
+              </div>
+            </label>
+            <div className="mt-3">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Back side Message Title :</label>
+          <input
+            type="text"
+            {...register("backMessageTitle")}
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+            placeholder="Enter Back side Message Title"
+          />
+          {errors.backMessageTitle && <p className="text-xs text-red-500 mt-1">{errors.backMessageTitle.message}</p>}
+        </div>
+
+          </div>
+           
+          <div className="border border-gray-300 rounded-xl p-4">
+           <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("allowAdditionalNotes")}
+                className="w-4 h-4 accent-black rounded cursor-pointer"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Additional Notes for Designer</p>
+                <p className="text-[11px] text-gray-500">Allow additional note</p>
+              </div>
+            </label>
+
+            <div className="mt-3">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Additional Note Title :</label>
+          <input
+            type="text"
+            {...register("additionalNotesTitle")}
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+            placeholder="Enter Additional Note Title"
+          />
+          {errors.additionalNotesTitle && <p className="text-xs text-red-500 mt-1">{errors.additionalNotesTitle.message}</p>}
+        </div>
+
+           </div>
+
+           <div className="border border-gray-300 rounded-xl p-4">
+           <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("allowImageUpload")}
+                className="w-4 h-4 accent-black rounded cursor-pointer"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Image Upload</p>
+                <p className="text-[11px] text-gray-500">Allow image upload</p>
+              </div>
+            </label>
+
+            <div className="mt-3">
+          <label className="block text-sm font-medium text-gray-700 mb-2">Upload Image Title :</label>
+          <input
+            type="text"
+            {...register("uploadImageTitle")}
+            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+            placeholder="Enter Upload Image Title"
+          />
+          {errors.uploadImageTitle && <p className="text-xs text-red-500 mt-1">{errors.uploadImageTitle.message}</p>}
+        </div>
+           </div>
+
+           
+
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                Custom Message Extra Price (Rs) :
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                disabled={!hasAnyCustomMessage}
+                {...register("customMessagePrice")}
+                placeholder="0.00"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 disabled:bg-gray-100 disabled:text-gray-400"
+              />
+            </div>
           </div>
         </div>
 
@@ -496,8 +789,8 @@ export const AddProduct: React.FC<AddProductProps> = ({
                   onClick={() => handleSelectColor(col)}
                   className={`flex items-center gap-2 px-3 py-2 border rounded-xl transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-black bg-gray-100 opacity-60'
-                      : 'border-gray-300 bg-white hover:border-gray-400'
+                      ? "border-black bg-gray-100 opacity-60"
+                      : "border-gray-300 bg-white hover:border-gray-400"
                   }`}
                 >
                   <span
@@ -548,7 +841,6 @@ export const AddProduct: React.FC<AddProductProps> = ({
           </div>
         ) : (
           <div className="space-y-6 border border-gray-200 rounded-2xl p-6">
-            {/* Color Tabs */}
             <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
               {selectedColors.map((col, idx) => (
                 <button
@@ -557,8 +849,8 @@ export const AddProduct: React.FC<AddProductProps> = ({
                   onClick={() => setActiveTabIdx(idx)}
                   className={`px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     activeTabIdx === idx
-                      ? 'bg-black text-white shadow-md'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? "bg-black text-white shadow-md"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                   }`}
                 >
                   {col.colorName} ({col.sizes.length} sizes · {col.files.length} imgs)
@@ -568,7 +860,6 @@ export const AddProduct: React.FC<AddProductProps> = ({
 
             {activeColor && (
               <div className="space-y-6">
-                {/* Primary Color Flag */}
                 <div className="flex items-center gap-3">
                   <input
                     type="checkbox"
@@ -622,7 +913,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                                 name={`primary-size-${activeTabIdx}`}
                                 checked={sizeRow.isPrimary}
                                 onChange={() =>
-                                  handleSizeFieldChange(sIdx, 'isPrimary', true)
+                                  handleSizeFieldChange(sIdx, "isPrimary", true)
                                 }
                                 className="accent-black cursor-pointer"
                               />
@@ -650,7 +941,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               type="text"
                               value={sizeRow.size}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'size', e.target.value)
+                                handleSizeFieldChange(sIdx, "size", e.target.value)
                               }
                               placeholder="e.g. 6, 7, 8 or Medium"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -665,7 +956,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               type="text"
                               value={sizeRow.itemCode}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'itemCode', e.target.value)
+                                handleSizeFieldChange(sIdx, "itemCode", e.target.value)
                               }
                               placeholder="#RNG-GLD-7"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -681,7 +972,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               min={0}
                               value={sizeRow.quantity}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'quantity', e.target.value)
+                                handleSizeFieldChange(sIdx, "quantity", e.target.value)
                               }
                               placeholder="e.g. 20"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -699,7 +990,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               step="0.01"
                               value={sizeRow.sellingPrice}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'sellingPrice', e.target.value)
+                                handleSizeFieldChange(sIdx, "sellingPrice", e.target.value)
                               }
                               placeholder="0.00"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -715,7 +1006,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               step="0.01"
                               value={sizeRow.salePrice}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'salePrice', e.target.value)
+                                handleSizeFieldChange(sIdx, "salePrice", e.target.value)
                               }
                               placeholder="0.00"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -731,7 +1022,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               step="0.01"
                               value={sizeRow.discount}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'discount', e.target.value)
+                                handleSizeFieldChange(sIdx, "discount", e.target.value)
                               }
                               placeholder="0.00"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -747,7 +1038,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                               step="0.01"
                               value={sizeRow.cost}
                               onChange={(e) =>
-                                handleSizeFieldChange(sIdx, 'cost', e.target.value)
+                                handleSizeFieldChange(sIdx, "cost", e.target.value)
                               }
                               placeholder="0.00"
                               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900"
@@ -759,7 +1050,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                   </div>
                 </div>
 
-                {/* Color-Level Images Dropzone (Shared across sizes of this color) */}
+                {/* Color-Level Images Dropzone */}
                 <div className="border border-gray-200 rounded-2xl p-6 space-y-6">
                   <div className="text-center">
                     <p className="font-semibold text-gray-900">
@@ -773,7 +1064,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                   <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-200 rounded-2xl p-8 bg-sky-50/50 hover:bg-sky-50 transition-all cursor-pointer">
                     <Upload className="w-8 h-8 text-sky-500 mb-2" />
                     <span className="text-sm font-semibold text-sky-600">
-                      Click To Upload{' '}
+                      Click To Upload{" "}
                       <span className="font-normal text-gray-600">or drag and drop</span>
                     </span>
                     <span className="text-xs text-gray-400 mt-1">Maximum file size: 5MB</span>
@@ -843,7 +1134,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
             disabled={isLoading || isUploading}
             className="px-8 py-3.5 bg-black hover:bg-gray-800 text-white font-medium rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
           >
-            {isLoading || isUploading ? 'Creating Product...' : 'Create Product'}
+            {isLoading || isUploading ? "Creating Product..." : "Create Product"}
           </button>
         </div>
       </form>
@@ -908,7 +1199,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
                   disabled={isCreatingColor}
                   className="px-5 py-2.5 bg-black text-white font-medium rounded-xl hover:bg-gray-800 cursor-pointer disabled:opacity-50"
                 >
-                  {isCreatingColor ? 'Saving...' : 'Save Color'}
+                  {isCreatingColor ? "Saving..." : "Save Color"}
                 </button>
               </div>
             </form>

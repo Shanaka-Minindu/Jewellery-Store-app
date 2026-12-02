@@ -1,12 +1,11 @@
 package com.shanaka.Jewellery_store.dto;
 
-import com.shanaka.Jewellery_store.model.Category;
-import com.shanaka.Jewellery_store.model.Gender;
-import com.shanaka.Jewellery_store.model.ProductColorVariant;
-import com.shanaka.Jewellery_store.model.Review;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.shanaka.Jewellery_store.model.*;
 import lombok.Builder;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,7 +18,33 @@ public class DetailedProductView {
     private Gender productFor;
     private boolean isNewArrival;
     private boolean hidePrice;
+
+    @JsonProperty("isHidden")
+    private boolean isHidden;
+
+    @JsonProperty("allowFrontMessage")
+    private boolean allowFrontMessage;
+
+    @JsonProperty("allowBackMessage")
+    private boolean allowBackMessage;
+
+    @JsonProperty("customMessagePrice")
+    private BigDecimal customMessagePrice;
+
+    @JsonProperty("allowImageUpload")
+    private boolean allowImageUpload;
+
+    @JsonProperty("allowAdditionalNotes")
+    private boolean allowAdditionalNotes;
+
+    private String frontMessageTitle;
+    private String backMessageTitle;
+    private String uploadImageTitle;
+    private String additionalNotesTitle;
+
+
     private Category category;
     private List<Review> reviews = new ArrayList<>();
     private List<ProductColorVariant> variants = new ArrayList<>();
+    private List<PackageCategory> packageCategories = new ArrayList<>();
 }

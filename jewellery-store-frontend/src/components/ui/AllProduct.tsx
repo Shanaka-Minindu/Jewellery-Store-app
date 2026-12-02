@@ -62,7 +62,7 @@ export const AllProduct = ({seletedProductId}:ProductCardProps) => {
     const fetchProductsData = async () => {
       setIsLoading(true);
       try {
-        const data = await productService.getAllProducts({
+        const data = await productService.getAllProductsForAdmin({
           categoryIds: selectedCategories.length > 0 ? selectedCategories : undefined,
           colorIds: selectedColors.length > 0 ? selectedColors : undefined,
           newArrival: newArrival || undefined,

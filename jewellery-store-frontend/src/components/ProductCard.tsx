@@ -2,12 +2,26 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
-import { AllProductResDto } from "@/types/product";
+import { AllProductResDto, AllProSizeVariantDto } from "@/types/product";
 
 interface ProductCardProps {
   product: AllProductResDto;
   onClick: (product: AllProductResDto) => void;
 }
+
+const formatPrice = (value: number) =>
+  `Rs ${value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+const getEffectivePrice = (sv: AllProSizeVariantDto): number => {
+  if (sv.salePrice && Number(sv.salePrice) > 0) return Number(sv.salePrice);
+  if (sv.discount && Number(sv.discount) > 0) {
+    return Number(sv.sellingPrice) * (1 - Number(sv.discount) / 100);
+  }
+  return Number(sv.sellingPrice);
+};
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onClick }) => {
   const [isHovered, setIsHovered] = useState(false);
@@ -24,30 +38,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onClick }) =>
   const secondaryImage = product.secondaryImg?.imageUrl || primaryImage;
   const currentImage = isHovered ? secondaryImage : primaryImage;
 
-  // 3. Sale or discount check across size variants
-  const hasSaleOrDiscount = allSizeVariants.some(
-    (sv) => (sv.discount && sv.discount > 0) || (sv.salePrice && sv.salePrice > 0)
+  // 3. Pricing, sale & discount calculations
+  const cheapestSize =
+    allSizeVariants.length > 0
+      ? allSizeVariants.reduce((best, curr) =>
+          getEffectivePrice(curr) < getEffectivePrice(best) ? curr : best
+        )
+      : null;
+
+  const minPrice = cheapestSize ? getEffectivePrice(cheapestSize) : 0;
+  const originalPrice = cheapestSize ? Number(cheapestSize.sellingPrice) : 0;
+
+  const discountPercent =
+    cheapestSize?.discount && Number(cheapestSize.discount) > 0
+      ? Math.round(Number(cheapestSize.discount))
+      : cheapestSize?.salePrice &&
+          Number(cheapestSize.salePrice) > 0 &&
+          originalPrice > minPrice
+        ? Math.round(((originalPrice - minPrice) / originalPrice) * 100)
+        : 0;
+
+  const hasDiscount = originalPrice > minPrice && minPrice > 0;
+  const uniqueFinalPrices = new Set(
+    allSizeVariants.map((sv) => getEffectivePrice(sv).toFixed(2))
   );
-
-  // 4. Lowest effective price across all size variants
-  const effectivePrices = allSizeVariants.map((sv) => {
-    if (sv.salePrice && sv.salePrice > 0) return Number(sv.salePrice);
-    if (sv.discount && sv.discount > 0) {
-      return Number(sv.sellingPrice) * (1 - Number(sv.discount) / 100);
-    }
-    return Number(sv.sellingPrice);
-  });
-
-  const minPrice = effectivePrices.length > 0 ? Math.min(...effectivePrices) : 0;
+  const showFromPrefix = uniqueFinalPrices.size > 1;
 
   return (
     <div
       onClick={() => onClick(product)}
-      className="group flex flex-col cursor-pointer w-full max-w-sm bg-white overflow-hidden space-y-3"
+      className="group flex flex-col cursor-pointer w-full max-w-sm bg-white overflow-hidden space-y-2.5"
     >
       {/* Image Container */}
       <div
-        className="relative w-full h-[400px] bg-gray-100 rounded-2xl overflow-hidden"
+        className="relative w-full aspect-[4/5] bg-gray-100 overflow-hidden"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
@@ -56,49 +80,58 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onClick }) =>
           alt={product.title}
           fill
           unoptimized
-          className="object-cover transition-opacity duration-300 ease-in-out"
+          className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.02]"
           sizes="(max-width: 768px) 100vw, 384px"
         />
 
-        {product.newArrival && (
-          <span className="absolute top-3 left-3 bg-black text-white text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md shadow-sm">
-            New Arrival
-          </span>
-        )}
-
-        {hasSaleOrDiscount && !isSoldOut && (
-          <span className="absolute top-3 right-3 bg-red-600 text-white text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-md shadow-sm">
-            Sale
-          </span>
-        )}
-
-        {isSoldOut && (
-          <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-            <span className="bg-white text-black text-xs font-bold tracking-widest uppercase px-4 py-2 rounded-xl shadow-md">
-              Sold Out
+        {/* Top-Left Stacked Badges */}
+        <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+          {isSoldOut && (
+            <span className="bg-white text-gray-900 text-xs font-medium px-3 py-1 rounded-full shadow-xs">
+              Sold out
             </span>
-          </div>
-        )}
+          )}
+
+          {discountPercent > 0 && (
+            <span className="bg-[#dc2626] text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-full shadow-xs">
+               {discountPercent}% OFF
+            </span>
+          )}
+
+          {!isSoldOut && discountPercent === 0 && product.newArrival && (
+            <span className="bg-neutral-900 text-white text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-full shadow-xs">
+              New Arrival
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Product Details */}
-      <div className="flex flex-col items-center text-center space-y-1.5 px-2">
-        <h3 className="text-sm font-medium text-gray-900 group-hover:underline truncate w-full">
+      <div className="flex flex-col items-center text-center space-y-1.5 px-2 pt-1">
+        <h3 className="text-md text-gray-900 font-semibold group-hover:underline truncate w-full">
           {product.title}
         </h3>
 
-        {!product.hidePrice && (
-          <p className="text-xs text-gray-700 font-normal">
-            From Rs{" "}
-            {minPrice.toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </p>
+        {!product.hidePrice && cheapestSize && (
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+            {hasDiscount && (
+              <span className="text-gray-400 line-through">
+                {formatPrice(originalPrice)}
+              </span>
+            )}
+            <span className="text-gray-600 font-normal">
+              {showFromPrefix ? ` ${formatPrice(minPrice)}` : formatPrice(minPrice)}
+            </span>
+            {discountPercent > 0 && (
+              <span className="bg-[#dc2626] text-white text-[10px] font-bold px-2 py-0.5 rounded-full leading-tight">
+                -{discountPercent}%
+              </span>
+            )}
+          </div>
         )}
 
         {/* Available Color Swatches */}
-        <div className="flex items-center justify-center gap-2 pt-1">
+        <div className="flex items-center justify-center gap-2.5 pt-1">
           {colorVariants.map((variant) => {
             const sizes = variant.sizes || [];
             const isColorOutOfStock =
@@ -107,18 +140,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onClick }) =>
             return (
               <div
                 key={variant.id}
-                className="relative group/swatch flex items-center justify-center"
+                className="relative flex items-center justify-center"
                 title={`${variant.colorName} ${isColorOutOfStock ? "(Out of Stock)" : ""}`}
               >
                 <span
-                  className={`w-4 h-4 rounded-full border border-gray-300 shadow-xs transition-transform ${
-                    isColorOutOfStock ? "opacity-40" : ""
+                  className={`w-4 h-4 rounded-full border border-gray-300 shadow-2xs ${
+                    isColorOutOfStock ? "opacity-45 bg-gray-200" : ""
                   }`}
-                  style={{ backgroundColor: variant.colorCode }}
+                  style={
+                    isColorOutOfStock ? undefined : { backgroundColor: variant.colorCode }
+                  }
                 />
 
                 {isColorOutOfStock && (
-                  <span className="absolute w-6 h-[1.5px] bg-gray-400 rotate-45 pointer-events-none rounded-full" />
+                  <span className="absolute w-5 h-[1.5px] bg-gray-500 -rotate-45 pointer-events-none" />
                 )}
               </div>
             );

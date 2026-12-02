@@ -32,6 +32,17 @@ export interface UpdateProductReqDto {
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
+  isHidden: boolean;
+  allowFrontMessage: boolean;
+  allowBackMessage: boolean;
+  allowImageUpload: boolean;
+  allowAdditionalNotes: boolean;
+  frontMessageTitle?: string;
+  backMessageTitle?: string;
+  uploadImageTitle?: string;
+  additionalNotesTitle?: string;
+  customMessagePrice?: number;
   categoryId: number;
+  packageCategoryIds?: number[];
   variants: UpdateVariantReqDto[];
 }

@@ -21,7 +21,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CheckoutService {
 
-    private static final BigDecimal SINGLE_ITEM_SHIPPING_FEE = BigDecimal.valueOf(299);
+    private static final BigDecimal FREE_SHIPPING_THRESHOLD = BigDecimal.valueOf(2899);
+    private static final BigDecimal STANDARD_SHIPPING_FEE = BigDecimal.valueOf(299);
 
     private final ProductSizeVariantRepo productSizeVariantRepo;
     private final UserRepo userRepo;
@@ -139,6 +140,7 @@ public class CheckoutService {
 
         Order order = Order.builder()
                 .user(currentUser)
+                .email(blankToNull(req.getEmail()))
                 .firstName(req.getFirstName().trim())
                 .lastName(req.getLastName().trim())
                 .address(req.getAddress().trim())
@@ -170,11 +172,20 @@ public class CheckoutService {
                 throw new IllegalStateException("Insufficient stock for " + product.getTitle());
             }
 
-            BigDecimal unitPrice = (sizeVariant.getSalePrice() != null
+            BigDecimal baseUnitPrice = (sizeVariant.getSalePrice() != null
                     && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
                     ? sizeVariant.getSalePrice()
                     : sizeVariant.getSellingPrice();
 
+            BigDecimal pkgExtra = itemReq.getPackageExtraPrice() != null && itemReq.getPackageExtraPrice().compareTo(BigDecimal.ZERO) > 0
+                    ? itemReq.getPackageExtraPrice()
+                    : BigDecimal.ZERO;
+
+            BigDecimal msgExtra = itemReq.getCustomMessageExtraPrice() != null && itemReq.getCustomMessageExtraPrice().compareTo(BigDecimal.ZERO) > 0
+                    ? itemReq.getCustomMessageExtraPrice()
+                    : BigDecimal.ZERO;
+
+            BigDecimal unitPrice = baseUnitPrice.add(pkgExtra).add(msgExtra);
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
             subtotal = subtotal.add(lineTotal);
             totalItemQuantity += qty;
@@ -193,6 +204,16 @@ public class CheckoutService {
                     .variantSize(blankToNull(resolvedSize))
                     .quantity(qty)
                     .unitPrice(unitPrice)
+                    .packageOptionId(itemReq.getPackageOptionId())
+                    .packageCategoryTitle(blankToNull(itemReq.getPackageCategoryTitle()))
+                    .packageName(blankToNull(itemReq.getPackageName()))
+                    .packageImage(blankToNull(itemReq.getPackageImage()))
+                    .packageExtraPrice(pkgExtra)
+                    .frontMessage(blankToNull(itemReq.getFrontMessage()))
+                    .backMessage(blankToNull(itemReq.getBackMessage()))
+                    .additionalNotes(blankToNull(itemReq.getAdditionalNotes()))
+                    .customMessageExtraPrice(msgExtra)
+                    .uploadedImageUrl(blankToNull(itemReq.getUploadedImageUrl()))
                     .build();
 
             order.addOrderItem(orderItem);
@@ -212,7 +233,10 @@ public class CheckoutService {
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         }
 
-        BigDecimal deliveryFee = totalItemQuantity == 1 ? SINGLE_ITEM_SHIPPING_FEE : BigDecimal.ZERO;
+        BigDecimal deliveryFee = totalItemQuantity == 0
+                ? BigDecimal.ZERO
+                : (subtotal.compareTo(FREE_SHIPPING_THRESHOLD) > 0 ? BigDecimal.ZERO : STANDARD_SHIPPING_FEE);
+
         BigDecimal discountedSubtotal = subtotal.subtract(discountAmount).max(BigDecimal.ZERO);
         BigDecimal finalTotal = discountedSubtotal.add(deliveryFee);
 

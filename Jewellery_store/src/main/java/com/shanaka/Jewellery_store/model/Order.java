@@ -28,6 +28,9 @@ public class Order {
     @JoinColumn(name = "user_id", nullable = true)
     private User user;
 
+    @Column(name = "email", nullable = true, length = 150)
+    private String email;
+
     @Column(name = "first_name", nullable = false, length = 100)
     private String firstName;
 

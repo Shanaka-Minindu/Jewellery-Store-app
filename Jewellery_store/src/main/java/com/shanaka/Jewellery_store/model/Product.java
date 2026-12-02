@@ -6,6 +6,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,16 +35,63 @@ public class Product {
     @Column(nullable = false, length = 20)
     private Gender productFor;
 
+    @Builder.Default
     @Column(nullable = false, name = "is_new_arrival")
-    private boolean isNewArrival;
+    private boolean isNewArrival =false;
 
+    @Builder.Default
     @Column(nullable = false, name = "hide_price")
-    private boolean hidePrice;
+    private boolean hidePrice =false;
+
+    @Builder.Default
+    @Column(nullable = false, name = "is_hidden")
+    private boolean isHidden = false;
+
+    @Column( length = 150, name = "front_message_title")
+    private String frontMessageTitle;
+
+    @Builder.Default
+    @Column(nullable = false, name = "allow_front_message")
+    private boolean allowFrontMessage = false;
+
+    @Column( length = 150, name = "back_message_title")
+    private String backMessageTitle;
+
+    @Builder.Default
+    @Column(nullable = false, name = "allow_back_message")
+    private boolean allowBackMessage = false;
+
+    @Column( length = 150, name = "upload_image_title")
+    private String uploadImageTitle;
+
+    @Builder.Default
+    @Column(nullable = false, name = "allow_image_upload")
+    private boolean allowImageUpload = false;
+
+    @Column( length = 150, name = "additional_notes_title")
+    private String additionalNotesTitle;
+
+    @Builder.Default
+    @Column(nullable = false, name = "additional_notes")
+    private boolean allowAdditionalNotes = false;
+
+    @Builder.Default
+    @Column(nullable = false, precision = 10, scale = 2, name = "custom_message_price")
+    private BigDecimal customMessagePrice = BigDecimal.ZERO;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     @JsonBackReference
     private Category category;
+
+    @Builder.Default
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "product_package_categories",
+            joinColumns = @JoinColumn(name = "product_id"),
+            inverseJoinColumns = @JoinColumn(name = "package_category_id")
+    )
+    private List<PackageCategory> packageCategories = new ArrayList<>();
 
     // One-to-Many relationship mapping color variants to this product
     @Builder.Default
@@ -67,5 +115,19 @@ public class Product {
     public void removeVariant(ProductColorVariant variant) {
         variants.remove(variant);
         variant.setProduct(null);
+    }
+
+    public void addPackageCategory(PackageCategory packageCategory) {
+        if (packageCategory != null && !packageCategories.contains(packageCategory)) {
+            packageCategories.add(packageCategory);
+        }
+    }
+
+    public void removePackageCategory(PackageCategory packageCategory) {
+        packageCategories.remove(packageCategory);
+    }
+
+    public void clearPackageCategories() {
+        packageCategories.clear();
     }
 }

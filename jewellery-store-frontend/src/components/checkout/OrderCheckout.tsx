@@ -1,17 +1,19 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { toast } from 'sonner';
-import { checkoutService } from '@/services/checkoutService';
-import { RevalidatedCartItemDto } from '@/types/checkout';
-import { useCartStore } from '@/store/useCartStore';
-import { BillingAddressSection } from './BillingAddressSection';
-import { CheckoutDisplayItem, OrderSummarySidebar } from './OrderSummarySidebar';
-import { CheckoutFormValues, checkoutSchema } from '@/schemas/checkoutSchema';
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
+import { checkoutService } from "@/services/checkoutService";
+import { productService } from "@/services/productService";
+import { RevalidatedCartItemDto, ExtendedCheckoutDisplayItem } from "@/types/checkout";
+import { useCartStore } from "@/store/useCartStore";
+import { BillingAddressSection } from "./BillingAddressSection";
+import { OrderSummarySidebar } from "./OrderSummarySidebar";
+import { CheckoutFormValues, checkoutSchema } from "@/schemas/checkoutSchema";
+import { CHECKOUT_STORAGE_KEY } from "@/components/ProductViewContent";
 
 interface DiscountValidationResponse {
   percentage: number;
@@ -22,6 +24,40 @@ interface DiscountValidationResponse {
 interface OrderCheckoutProps {
   isAuthenticated?: boolean;
   onValidateDiscount?: (code: string) => Promise<DiscountValidationResponse>;
+}
+
+const FREE_SHIPPING_THRESHOLD = 2899;
+const STANDARD_SHIPPING_FEE = 299;
+
+function computeDiscountedBasePrice(
+  sellingPrice: number,
+  salePrice?: number,
+  discountPercent?: number,
+  fallbackPrice?: number
+): number {
+  if (salePrice !== undefined && salePrice !== null && Number(salePrice) > 0) {
+    return Number(salePrice);
+  }
+  if (discountPercent !== undefined && discountPercent !== null && Number(discountPercent) > 0) {
+    return Number((Number(sellingPrice) * (1 - Number(discountPercent) / 100)).toFixed(2));
+  }
+  if (fallbackPrice !== undefined && fallbackPrice > 0) {
+    return Number(fallbackPrice);
+  }
+  return Number(sellingPrice || 0);
+}
+
+function dataUrlToFile(dataUrl: string, filename: string): File {
+  const arr = dataUrl.split(",");
+  const mimeMatch = arr[0]?.match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/png";
+  const bstr = atob(arr[1] || "");
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while (n--) {
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new File([u8arr], filename, { type: mime });
 }
 
 export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
@@ -35,7 +71,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   const [isRevalidating, setIsRevalidating] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [discountCodeInput, setDiscountCodeInput] = useState('');
+  const [discountCodeInput, setDiscountCodeInput] = useState("");
   const [appliedDiscountCode, setAppliedDiscountCode] = useState<string | undefined>(undefined);
   const [discountPercentage, setDiscountPercentage] = useState(0);
   const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
@@ -49,40 +85,40 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   } = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema) as any,
     defaultValues: {
-      email: '',
-      countryRegion: 'Sri Lanka',
-      firstName: '',
-      lastName: '',
-      address: '',
-      addressLine2: '',
-      city: '',
-      postalCode: '',
-      phone: '',
+      email: "",
+      countryRegion: "Sri Lanka",
+      firstName: "",
+      lastName: "",
+      address: "",
+      addressLine2: "",
+      city: "",
+      postalCode: "",
+      phone: "",
       saveForNextTime: false,
-      paymentType: 'ONLINE_GATEWAY',
+      paymentType: "ONLINE_GATEWAY",
       useDifferentBillingAddress: false,
       billingAddress: {
-        firstName: '',
-        lastName: '',
-        address: '',
-        addressLine2: '',
-        city: '',
-        postalCode: '',
-        phone: '',
+        firstName: "",
+        lastName: "",
+        address: "",
+        addressLine2: "",
+        city: "",
+        postalCode: "",
+        phone: "",
       },
     },
   });
 
-  const saveForNextTime = watch('saveForNextTime');
-  const paymentType = watch('paymentType');
-  const useDifferentBilling = watch('useDifferentBillingAddress');
+  const saveForNextTime = watch("saveForNextTime");
+  const paymentType = watch("paymentType");
+  const useDifferentBilling = watch("useDifferentBillingAddress");
 
   useEffect(() => {
     const runRevalidation = async () => {
       const cartList = Array.isArray(rawCartItems) ? rawCartItems : [];
       const variantIds = cartList
         .map((item: { variantId?: number; id?: number }) => item.variantId ?? item.id)
-        .filter((id): id is number => typeof id === 'number');
+        .filter((id): id is number => typeof id === "number");
 
       if (variantIds.length === 0) {
         setIsRevalidating(false);
@@ -98,8 +134,8 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         }
         setRevalidatedMap(map);
       } catch (err) {
-        console.error('Failed to revalidate cart items', err);
-        toast.error('Could not verify latest item prices and availability.');
+        console.error("Failed to revalidate cart items", err);
+        toast.error("Could not verify latest item prices and availability.");
       } finally {
         setIsRevalidating(false);
       }
@@ -108,30 +144,100 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
     runRevalidation();
   }, [rawCartItems]);
 
-  const displayItems: (CheckoutDisplayItem & { size?: string })[] = useMemo(() => {
+  const displayItems: ExtendedCheckoutDisplayItem[] = useMemo(() => {
     const cartList = Array.isArray(rawCartItems) ? rawCartItems : [];
     return cartList.map((raw: any) => {
       const variantId = raw.variantId ?? raw.id;
       const fresh = revalidatedMap[variantId];
-      const latestPrice = fresh ? fresh.effectivePrice : raw.unitPrice ?? raw.price ?? 0;
-      const isAvailable = fresh
-        ? fresh.available && raw.quantity <= fresh.availableQuantity
-        : true;
+      const qty = Number(raw.quantity ?? 1);
 
-      const colorName = fresh?.colorName ?? raw.variantColor ?? raw.colorName ?? '';
-      const sizeValue = fresh?.size ?? raw.size ?? raw.variantSize ?? '';
-      const labelParts = [colorName, sizeValue ? `Size: ${sizeValue}` : ''].filter(Boolean);
+      const pkg = (raw.packageOption || {}) as Record<string, any>;
+      const pkgExtra = Number(
+        pkg.packagePrice ?? raw.priceBreakdown?.packageExtraPrice ?? 0
+      );
+      const msgExtra = Number(raw.priceBreakdown?.customMessageExtraPrice ?? 0);
+
+      const salePrice =
+      fresh?.salePrice !== undefined && fresh?.salePrice !== null
+        ? Number(fresh.salePrice)
+        : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
+        ? Number(raw.priceBreakdown.salePrice)
+        : undefined;
+
+    const discountPercent =
+      fresh?.discount !== undefined && fresh?.discount !== null
+        ? Number(fresh.discount)
+        : raw.priceBreakdown?.discountPercent !== undefined &&
+          raw.priceBreakdown?.discountPercent !== null
+        ? Number(raw.priceBreakdown.discountPercent)
+        : undefined;
+
+    const sellingPrice = Number(
+      fresh?.sellingPrice ??
+        raw.priceBreakdown?.sellingPrice ??
+        raw.basePrice ??
+        raw.price ??
+        0
+    );
+    // Compute discounted price whenever salePrice or discountPercent is set;
+      // otherwise use fresh.effectivePrice if available
+      const discountedBasePrice =
+        (salePrice && salePrice > 0) || (discountPercent && discountPercent > 0)
+          ? computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent)
+          : fresh && Number(fresh.effectivePrice) > 0
+          ? Number(fresh.effectivePrice)
+          : computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent, raw.basePrice ?? raw.price);
+
+      const baseOriginalPrice =
+        sellingPrice > discountedBasePrice
+          ? sellingPrice
+          : Number(raw.priceBreakdown?.sellingPrice ?? sellingPrice);
+
+      const unitPrice = discountedBasePrice + pkgExtra + msgExtra;
+      const originalUnitPrice = baseOriginalPrice + pkgExtra + msgExtra;
+
+      const availableQty = fresh
+        ? Number(fresh.availableQuantity ?? 0)
+        : Number(raw.maxStock ?? qty);
+      const isAvailable = fresh
+        ? Boolean(fresh.available) && availableQty > 0 && qty <= availableQty
+        : availableQty > 0 && qty <= availableQty;
+
+      let stockMessage: string | undefined;
+      if (!isAvailable) {
+        if (availableQty <= 0 || (fresh && !fresh.available)) {
+          stockMessage = "Out of stock — no units available.";
+        } else if (qty > availableQty) {
+          stockMessage = `Only ${availableQty} left in stock (requested ${qty}).`;
+        }
+      }
+
+      const colorName = fresh?.colorName ?? raw.variantColor ?? raw.colorName ?? "";
+      const sizeValue = fresh?.size ?? raw.size ?? raw.variantSize ?? "";
+      const labelParts = [colorName, sizeValue ? `Size: ${sizeValue}` : ""].filter(Boolean);
 
       return {
         productId: fresh?.productId ?? raw.productId ?? 0,
         variantId,
-        title: fresh?.productTitle ?? raw.title ?? raw.productTitle ?? 'Jewellery Item',
-        variantLabel: labelParts.join(' · '),
+        title: fresh?.productTitle ?? raw.title ?? raw.productTitle ?? "Jewellery Item",
+        variantLabel: labelParts.join(" · "),
         size: sizeValue || undefined,
-        quantity: raw.quantity ?? 1,
-        unitPrice: latestPrice,
+        quantity: qty,
+        unitPrice,
+        originalUnitPrice,
+        sellingPrice,
+        discountedBasePrice,
+        salePrice,
+        discountPercent,
+        packageExtraPrice: pkgExtra,
+        customMessageExtraPrice: msgExtra,
+        lineTotal: unitPrice * qty,
         imageUrl: fresh?.imageUrl ?? raw.imageUrl ?? raw.image,
         available: isAvailable,
+        stockMessage,
+        packageOption: raw.packageOption,
+        customizations: raw.customizations,
+        priceBreakdown: raw.priceBreakdown,
         revalidated: fresh,
       };
     });
@@ -143,11 +249,12 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   );
 
   const subtotal = useMemo(
-    () => displayItems.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0),
+    () => displayItems.reduce((acc, item) => acc + item.lineTotal, 0),
     [displayItems]
   );
 
-  const deliveryFee = totalItemCount === 0 ? 0 : totalItemCount === 1 ? 299 : 0;
+  const deliveryFee =
+    totalItemCount === 0 ? 0 : subtotal > FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
 
   const discountAmount = useMemo(() => {
     if (discountPercentage <= 0 || subtotal <= 0) return 0;
@@ -158,7 +265,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
   const handleApplyDiscount = async () => {
     if (!onValidateDiscount) {
-      throw new Error('Discount service not connected');
+      throw new Error("Discount service not connected");
     }
     setIsApplyingDiscount(true);
     try {
@@ -166,7 +273,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       if (!res.valid) {
         setDiscountPercentage(0);
         setAppliedDiscountCode(undefined);
-        throw new Error('This discount code is expired or invalid');
+        throw new Error("This discount code is expired or invalid");
       }
       setDiscountPercentage(res.percentage);
       setAppliedDiscountCode(discountCodeInput.trim());
@@ -178,26 +285,73 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
   const handleSaveCheckboxChange = (checked: boolean) => {
     if (checked && !isAuthenticated) {
-      toast.error('Please sign in first to save delivery info for next time.');
+      toast.error("Please sign in first to save delivery info for next time.");
       return;
     }
-    setValue('saveForNextTime', checked);
+    setValue("saveForNextTime", checked);
   };
 
   const onSubmit = async (values: CheckoutFormValues) => {
     if (displayItems.length === 0) {
-      toast.error('Your cart is empty');
+      toast.error("Your cart is empty");
       return;
     }
 
-    const outOfStockItem = displayItems.find((i) => !i.available);
-    if (outOfStockItem) {
-      toast.error(`${outOfStockItem.title} is currently out of stock.`);
+    const outOfStockItems = displayItems.filter((i) => !i.available);
+    if (outOfStockItems.length > 0) {
+      toast.error(
+        `Cannot proceed: ${outOfStockItems.map((i) => i.title).join(", ")} is out of stock or exceeds available quantity.`
+      );
       return;
     }
 
     setIsSubmitting(true);
     try {
+      const mappedItems = await Promise.all(
+        displayItems.map(async (item, idx) => {
+          const rawColor =
+            item.revalidated?.colorName ??
+            item.variantLabel.split(" · ")[0] ??
+            "Standard";
+
+          const pkg = (item.packageOption || {}) as Record<string, any>;
+          const pkgName = pkg.packageName ?? pkg.optionName ?? pkg.title ?? pkg.name;
+          const pkgImage = pkg.packageImage ?? pkg.imageUrl ?? pkg.image;
+
+          let uploadedImageUrl: string | undefined;
+          if (item.customizations?.uploadedImageBase64) {
+            const file = dataUrlToFile(
+              item.customizations.uploadedImageBase64,
+              item.customizations.uploadedImageName || `custom-order-${item.variantId}-${idx}.png`
+            );
+            uploadedImageUrl = await productService.uploadFileToS3(file);
+          }
+
+          return {
+            productId: item.productId,
+            variantId: item.variantId,
+            variantColor: rawColor,
+            variantSize: item.size,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            basePrice: item.discountedBasePrice,
+            sellingPrice: item.sellingPrice,
+            salePrice: item.salePrice,
+            discountPercent: item.discountPercent,
+            packageOptionId: item.packageOption?.packageOptionId ?? null,
+            packageCategoryTitle: item.packageOption?.packageCategoryTitle,
+            packageName: pkgName,
+            packageImage: pkgImage,
+            packageExtraPrice: item.packageExtraPrice,
+            frontMessage: item.customizations?.frontMessage,
+            backMessage: item.customizations?.backMessage,
+            additionalNotes: item.customizations?.additionalNotes,
+            customMessageExtraPrice: item.customMessageExtraPrice,
+            uploadedImageUrl,
+          };
+        })
+      );
+
       const orderRes = await checkoutService.placeOrder({
         email: values.email || undefined,
         firstName: values.firstName,
@@ -209,41 +363,35 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         phone: values.phone,
         saveForNextTime: Boolean(values.saveForNextTime && isAuthenticated),
         paymentType: values.paymentType,
+        orderStatus: "PENDING",
+        paymentStatus: "PENDING",
         discountCode: appliedDiscountCode,
         useDifferentBillingAddress: values.useDifferentBillingAddress,
         billingAddress:
-  values.useDifferentBillingAddress && values.billingAddress
-    ? {
-        firstName: values.billingAddress.firstName?.trim() ?? '',
-        lastName: values.billingAddress.lastName?.trim() ?? '',
-        address: values.billingAddress.address?.trim() ?? '',
-        addressLine2: values.billingAddress.addressLine2?.trim() || undefined,
-        city: values.billingAddress.city?.trim() ?? '',
-        postalCode: values.billingAddress.postalCode?.trim() || undefined,
-        phone: values.billingAddress.phone?.trim() ?? '',
-      }
-    : undefined,
-        items: displayItems.map((item) => {
-          const rawColor =
-            item.revalidated?.colorName ??
-            item.variantLabel.split(' · ')[0] ??
-            'Standard';
-          return {
-            productId: item.productId,
-            variantId: item.variantId,
-            variantColor: rawColor,
-            variantSize: item.size,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-          };
-        }),
+          values.useDifferentBillingAddress && values.billingAddress
+            ? {
+                firstName: values.billingAddress.firstName?.trim() ?? "",
+                lastName: values.billingAddress.lastName?.trim() ?? "",
+                address: values.billingAddress.address?.trim() ?? "",
+                addressLine2: values.billingAddress.addressLine2?.trim() || undefined,
+                city: values.billingAddress.city?.trim() ?? "",
+                postalCode: values.billingAddress.postalCode?.trim() || undefined,
+                phone: values.billingAddress.phone?.trim() ?? "",
+              }
+            : undefined,
+        items: mappedItems,
       });
 
       toast.success(`Order #${orderRes.orderId} created (${orderRes.orderStatus})`);
       clearCart?.();
+      try {
+        localStorage.removeItem(CHECKOUT_STORAGE_KEY);
+      } catch {
+        // ignore storage cleanup errors
+      }
       router.push(`/checkout/payment?orderId=${orderRes.orderId}`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to create order';
+      const msg = err instanceof Error ? err.message : "Failed to create order";
       toast.error(msg);
     } finally {
       setIsSubmitting(false);
@@ -269,7 +417,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
             )}
           </div>
           <input
-            {...register('email')}
+            {...register("email")}
             type="email"
             placeholder="Email (optional for guest checkout)"
             className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
@@ -283,7 +431,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           <div>
             <label className="block text-[11px] text-gray-500 mb-1">Country/Region</label>
             <select
-              {...register('countryRegion')}
+              {...register("countryRegion")}
               className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-lg outline-none focus:border-black"
             >
               <option value="Sri Lanka">Sri Lanka</option>
@@ -293,7 +441,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <input
-                {...register('firstName')}
+                {...register("firstName")}
                 placeholder="First name"
                 className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
               />
@@ -304,7 +452,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
             <div>
               <input
-                {...register('lastName')}
+                {...register("lastName")}
                 placeholder="Last name"
                 className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
               />
@@ -316,7 +464,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
           <div>
             <input
-              {...register('address')}
+              {...register("address")}
               placeholder="Address"
               className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
             />
@@ -327,7 +475,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
           <div>
             <input
-              {...register('addressLine2')}
+              {...register("addressLine2")}
               placeholder="Apartment, suite, etc. (optional)"
               className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
             />
@@ -336,7 +484,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <input
-                {...register('city')}
+                {...register("city")}
                 placeholder="City"
                 className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
               />
@@ -345,7 +493,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
             <div>
               <input
-                {...register('postalCode')}
+                {...register("postalCode")}
                 placeholder="Postal code (optional)"
                 className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
               />
@@ -354,7 +502,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
           <div>
             <input
-              {...register('phone')}
+              {...register("phone")}
               placeholder="Phone"
               className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
             />
@@ -381,13 +529,13 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
             <div>
               <p className="font-medium text-gray-900">Standard Shipping</p>
               <p className="text-xs text-gray-500">
-                {totalItemCount <= 1
-                  ? 'Rs 299 for 1 item · Free shipping on 2 or more items'
-                  : 'Free shipping applied (more than 1 item)'}
+                {subtotal > FREE_SHIPPING_THRESHOLD
+                  ? "Free shipping applied (orders above Rs 2,899)"
+                  : "Rs 299.00 · Free shipping on orders above Rs 2,899"}
               </p>
             </div>
             <span className="font-semibold text-gray-900">
-              {deliveryFee === 0 ? 'FREE' : 'Rs 299.00'}
+              {deliveryFee === 0 ? "FREE" : "Rs 299.00"}
             </span>
           </div>
         </section>
@@ -401,19 +549,19 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           <div className="border border-gray-300 rounded-xl overflow-hidden divide-y divide-gray-200">
             <label
               className={`flex flex-col p-4 cursor-pointer text-sm ${
-                paymentType === 'ONLINE_GATEWAY' ? 'bg-gray-50/70' : 'bg-white'
+                paymentType === "ONLINE_GATEWAY" ? "bg-gray-50/70" : "bg-white"
               }`}
             >
               <div className="flex items-center gap-3">
                 <input
                   type="radio"
                   value="ONLINE_GATEWAY"
-                  {...register('paymentType')}
+                  {...register("paymentType")}
                   className="w-4 h-4 accent-black cursor-pointer"
                 />
                 <span className="font-medium text-gray-900">Online Payment Gateway</span>
               </div>
-              {paymentType === 'ONLINE_GATEWAY' && (
+              {paymentType === "ONLINE_GATEWAY" && (
                 <p className="text-xs text-gray-500 mt-2 pl-7">
                   Order will be created as PENDING and redirected to the payment gateway.
                 </p>
@@ -422,13 +570,13 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
             <label
               className={`flex items-center gap-3 p-4 cursor-pointer text-sm ${
-                paymentType === 'CASH_ON_DELIVERY' ? 'bg-gray-50/70' : 'bg-white'
+                paymentType === "CASH_ON_DELIVERY" ? "bg-gray-50/70" : "bg-white"
               }`}
             >
               <input
                 type="radio"
                 value="CASH_ON_DELIVERY"
-                {...register('paymentType')}
+                {...register("paymentType")}
                 className="w-4 h-4 accent-black cursor-pointer"
               />
               <span className="font-medium text-gray-900">Cash on Delivery (COD)</span>
@@ -438,7 +586,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
         <BillingAddressSection
           useDifferentBilling={useDifferentBilling}
-          onToggleBilling={(val) => setValue('useDifferentBillingAddress', val)}
+          onToggleBilling={(val) => setValue("useDifferentBillingAddress", val)}
           register={register}
           errors={errors}
         />
@@ -448,7 +596,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           disabled={isSubmitting || isRevalidating || displayItems.length === 0}
           className="w-full py-3.5 px-6 rounded-xl bg-gray-900 hover:bg-black text-white text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer"
         >
-          {isSubmitting ? 'Processing...' : isRevalidating ? 'Checking cart...' : 'Pay now'}
+          {isSubmitting ? "Processing..." : isRevalidating ? "Checking cart..." : "Pay now"}
         </button>
 
         <div className="pt-2">
