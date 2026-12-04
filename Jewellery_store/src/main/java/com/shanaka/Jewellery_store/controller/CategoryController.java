@@ -21,7 +21,7 @@ public class CategoryController {
     @Autowired
     private CategoryService categoryService;
 
-    @PostMapping("/addcategory")
+    @PostMapping("/admin/addcategory")
     public ResponseEntity<CategoryResDto> createCategory(@RequestBody CategoryReqDto categoryData){
 
         Category category =  categoryService.createCategory(categoryData);
@@ -49,7 +49,7 @@ public class CategoryController {
         return new ResponseEntity<>(allData,HttpStatus.OK);
     }
 
-    @DeleteMapping("/category/{categoryId}")
+    @DeleteMapping("/admin/category/{categoryId}")
     public ResponseEntity<BasicResDto> deleteCategory(@PathVariable Integer categoryId){
        Optional<Category> category= categoryService.findCategoryById(Long.valueOf(categoryId));
 

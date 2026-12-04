@@ -21,7 +21,7 @@ public class ColorController {
         return new ResponseEntity<>(colorService.getColors(), HttpStatus.OK);
     }
 
-    @PostMapping("/addColor")
+    @PostMapping("/admin/addColor")
     public ResponseEntity<ProductColor> addColor(@Valid @RequestBody ProductColor productColor){
         System.out.println(productColor);
         return new ResponseEntity<>( colorService.addColor(productColor),HttpStatus.OK);

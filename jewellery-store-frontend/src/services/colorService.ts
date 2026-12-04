@@ -9,7 +9,7 @@ export const colorService = {
 
   addColor: async (colorData: { colorName: string; colorCode: string }): Promise<MasterColor> => {
     console.log(colorData);
-    const response = await apiClient.post<MasterColor>('/addColor', colorData);
+    const response = await apiClient.post<MasterColor>('/admin/addColor', colorData);
     return response.data;
   },
 };

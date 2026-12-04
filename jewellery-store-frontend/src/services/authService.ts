@@ -10,6 +10,7 @@ export interface RegisterReqDto {
   firstName: string;
   lastName: string;
   email: string;
+  phone: string;
   password: string;
 }
 
@@ -17,6 +18,7 @@ export interface AuthResDto {
   token: string;
   refreshToken: string;
   email: string;
+  phone?: string;
   role: UserRole;
   message: string;
 }

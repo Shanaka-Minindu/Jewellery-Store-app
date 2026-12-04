@@ -148,7 +148,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccessRedirect }) => {
         {/* Create account Link */}
         <div className="pt-2 text-center">
           <Link
-            href="/account/register"
+            href="/sign-up"
             className="text-xs text-gray-800 hover:text-black underline underline-offset-4"
           >
             Create account

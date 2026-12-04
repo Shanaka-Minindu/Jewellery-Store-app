@@ -12,25 +12,25 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/package-categories")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 public class PackageCategoryController {
 
     private final PackageCategoryService packageCategoryService;
 
-    @GetMapping
+    @GetMapping("/package-categories")
     public ResponseEntity<List<PackageCategoryResDto>> getAll(
             @RequestParam(required = false) Gender gender
     ) {
         return ResponseEntity.ok(packageCategoryService.getAllCategories(gender));
     }
 
-    @PostMapping
+    @PostMapping("/admin/package-categories")
     public ResponseEntity<PackageCategoryResDto> create(@RequestBody PackageCategoryReqDto request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(packageCategoryService.createCategory(request));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/admin/package-categories/{id}")
     public ResponseEntity<PackageCategoryResDto> update(
             @PathVariable Long id,
             @RequestBody PackageCategoryReqDto request
@@ -38,7 +38,7 @@ public class PackageCategoryController {
         return ResponseEntity.ok(packageCategoryService.updateCategory(id, request));
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/admin/package-categories/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         packageCategoryService.deleteCategory(id);
         return ResponseEntity.noContent().build();

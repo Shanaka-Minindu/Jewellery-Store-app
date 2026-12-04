@@ -21,7 +21,7 @@ public class ProductController {
     @Autowired
     private ProductService productService;
 
-    @PostMapping("/product")
+    @PostMapping("/admin/product")
     public ResponseEntity<BasicResDto> addProduct(@Valid @RequestBody ProductReqDto productReqDto) {
         Product savedProduct = productService.createProduct(productReqDto);
 
@@ -33,7 +33,7 @@ public class ProductController {
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
-    @GetMapping("/product/presigned-url")
+    @GetMapping("/admin/product/presigned-url")
     public ResponseEntity<PresignedUrlResDto> getPresignedUrl(
             @RequestParam String fileName,
             @RequestParam String fileType) {

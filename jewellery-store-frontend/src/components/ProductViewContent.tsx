@@ -33,6 +33,7 @@ import {
   FlattenedPackageOption,
   PackageOptionSelector,
 } from "@/components/product/PackageOptionSelector";
+import { useAuthStore } from "@/store/useAuthStore";
 
 interface ProductViewContentProps {
   params: Promise<{ productId: string }>;
@@ -63,6 +64,8 @@ const pickCheapestSize = (sizes: ProductSizeVariant[]): ProductSizeVariant | nul
   );
 };
 
+const ALLOWED_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+
 export default function ProductViewContent({ params }: ProductViewContentProps) {
   const [productId, setProductId] = useState<string | null>(null);
   const [product, setProduct] = useState<DetailedProductView | null>(null);
@@ -88,6 +91,10 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const router = useRouter();
   const searchParams = useSearchParams();
 
+    const { token, role, hasHydrated } = useAuthStore();
+  
+    const isAuthorized = Boolean(token && role && ALLOWED_ROLES.has(role));
+
   useEffect(() => {
     params.then((p) => setProductId(p.productId));
   }, [params]);
@@ -96,7 +103,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     if (!productId) return;
     const fetchProduct = async () => {
       try {
-        const data = await productService.getDetailedProductByIdInAdmin(productId);
+        const data = await productService.getDetailedProductById(productId);
         setProduct(data);
 
         const queryColorId = Number(searchParams.get("colorVariantId"));
@@ -358,7 +365,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
-      <AdminProductDeleteAndEdit productDetails={product} onProductDeleted={deletePro} />
+      {isAuthorized &&<AdminProductDeleteAndEdit productDetails={product} onProductDeleted={deletePro} />}
 
       {/* Left Column: Color-Level Image Gallery */}
       <div className="space-y-4 w-full">

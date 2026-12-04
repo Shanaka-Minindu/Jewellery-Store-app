@@ -17,22 +17,27 @@ public class UserService {
 
     private BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
 
-    public User registerUser(String firstName, String lastName,String email, String password){
-        User findUser = userRepo.findByEmail(email);
+    public User registerUser(String firstName, String lastName, String email, String password, String phone) {
+        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedPhone = phone.trim();
 
-        if(findUser != null) {
+        if (userRepo.findByEmail(normalizedEmail) != null) {
             throw new RuntimeException("User Already Signed Up.");
         }
 
+        if (userRepo.findByPhone(normalizedPhone).isPresent()) {
+            throw new RuntimeException("Phone number is already registered.");
+        }
+
         User newUser = new User();
-        newUser.setFirstName(firstName);
-        newUser.setLastName(lastName);
-        newUser.setEmail(email);
+        newUser.setFirstName(firstName.trim());
+        newUser.setLastName(lastName != null ? lastName.trim() : null);
+        newUser.setEmail(normalizedEmail);
         newUser.setRole(Role.USER);
         newUser.setPassword(encoder.encode(password));
+        newUser.setPhone(normalizedPhone);
 
         return userRepo.save(newUser);
-
     }
 
 

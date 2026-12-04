@@ -33,6 +33,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccessRedirect })
       firstName: '',
       lastName: '',
       email: '',
+      phone: '',
       password: '',
     },
   });
@@ -46,6 +47,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccessRedirect })
         firstName: values.firstName.trim(),
         lastName: values.lastName.trim(),
         email: values.email.trim(),
+        phone: values.phone.trim(),
         password: values.password,
       });
 
@@ -129,6 +131,23 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccessRedirect })
           />
           {errors.email && (
             <p className="text-xs text-red-600 mt-1.5 pl-4">{errors.email.message}</p>
+          )}
+        </div>
+
+        {/* Phone Number (07XXXXXXXX) */}
+        <div>
+          <input
+            {...register('phone')}
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            autoComplete="tel"
+            placeholder="Phone number (07XXXXXXXX)"
+            aria-label="Phone number"
+            className="w-full h-12 px-5 text-sm text-gray-900 placeholder:text-gray-400 bg-white border border-gray-200 rounded-full outline-none transition-colors focus:border-gray-900"
+          />
+          {errors.phone && (
+            <p className="text-xs text-red-600 mt-1.5 pl-4">{errors.phone.message}</p>
           )}
         </div>
 

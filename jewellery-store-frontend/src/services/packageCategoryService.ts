@@ -14,7 +14,7 @@ export const packageCategoryService = {
   },
 
   create: async (payload: PackageCategoryReqDto): Promise<PackageCategoryResDto> => {
-    const response = await apiClient.post<PackageCategoryResDto>('/package-categories', payload);
+    const response = await apiClient.post<PackageCategoryResDto>('/admin/package-categories', payload);
     return response.data;
   },
 
@@ -22,11 +22,11 @@ export const packageCategoryService = {
     id: number,
     payload: PackageCategoryReqDto
   ): Promise<PackageCategoryResDto> => {
-    const response = await apiClient.put<PackageCategoryResDto>(`/package-categories/${id}`, payload);
+    const response = await apiClient.put<PackageCategoryResDto>(`/admin/package-categories/${id}`, payload);
     return response.data;
   },
 
   delete: async (id: number): Promise<void> => {
-    await apiClient.delete(`/package-categories/${id}`);
+    await apiClient.delete(`/admin/package-categories/${id}`);
   },
 };

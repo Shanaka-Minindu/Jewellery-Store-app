@@ -49,7 +49,7 @@ public class Order {
     @Column(name = "postal_code", nullable = true, length = 20)
     private String postalCode;
 
-    @Column(name = "phone", nullable = false, length = 25)
+    @Column(name = "phone", nullable = false, length = 10)
     private String phone;
 
     @Builder.Default

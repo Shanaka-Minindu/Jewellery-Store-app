@@ -1,5 +1,6 @@
 package com.shanaka.Jewellery_store.controller;
 
+import com.shanaka.Jewellery_store.dto.RefreshRequestDto;
 import com.shanaka.Jewellery_store.dto.UserReqDto;
 import com.shanaka.Jewellery_store.model.Role;
 import com.shanaka.Jewellery_store.model.User;
@@ -33,7 +34,7 @@ public class UserController {
     public ResponseEntity<UserResponseDto> userRegister(@RequestBody UserReqDto userReqDto){
         System.out.println("called");
         System.out.println(userReqDto);
-        User user = userService.registerUser(userReqDto.getFirstName(),userReqDto.getLastName(),userReqDto.getEmail(),userReqDto.getPassword());
+        User user = userService.registerUser(userReqDto.getFirstName(),userReqDto.getLastName(),userReqDto.getEmail(),userReqDto.getPassword(),userReqDto.getPhone());
 
         String accessToken = jwtService.generateToken(Math.toIntExact(user.getId()),user.getEmail(),user.getRole());
         String refreshToken = jwtService.generateRefreshToken(Math.toIntExact(user.getId()),user.getEmail(),user.getRole());
@@ -43,6 +44,7 @@ public class UserController {
                 .token(accessToken)
                 .refreshToken(refreshToken)
                 .email(user.getEmail())
+                .phone(user.getPhone())
                 .message("User Registration Success")
                 .build();
         return new ResponseEntity<>(userResponseDto, HttpStatus.CREATED);
@@ -73,5 +75,33 @@ public class UserController {
         }
         throw new RuntimeException("Please check your credentials");
     }
+
+    @PostMapping("/refresh-token")
+    public ResponseEntity<UserResponseDto> refreshToken(@RequestBody RefreshRequestDto requestDto) {
+        String refreshToken = requestDto.getRefreshToken();
+
+        if (refreshToken != null && jwtService.isRefreshToken(refreshToken)) {
+            String userName = jwtService.extractEmail(refreshToken);
+            Integer userId = jwtService.extractUserId(refreshToken);
+            String roleStr = jwtService.extractUserRole(refreshToken);
+            Role role = Role.valueOf(roleStr);
+
+            // Generate a brand new short-lived Access Token
+            String newAccessToken = jwtService.generateToken(userId, userName, role);
+
+            UserResponseDto responseDto = UserResponseDto.builder()
+                    .email(userName)
+                    .role(role)
+                    .token(newAccessToken)
+                    .refreshToken(refreshToken) // Return existing refresh token or rotate a new one
+                    .message("Token Refreshed Successfully")
+                    .build();
+
+            return new ResponseEntity<>(responseDto, HttpStatus.OK);
+        }
+
+        return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+    }
+
 
 }
