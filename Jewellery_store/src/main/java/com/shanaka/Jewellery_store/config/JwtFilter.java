@@ -38,8 +38,9 @@ public class JwtFilter extends OncePerRequestFilter {
         try {
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 token = authHeader.substring(7);
-
+                System.out.println(!jwtService.isAccessToken(token));
                 if (!jwtService.isAccessToken(token)) {
+
                     filterChain.doFilter(request, response);
                     return;
                 }
@@ -48,6 +49,12 @@ public class JwtFilter extends OncePerRequestFilter {
                 userId = jwtService.extractUserId(token);
                 role = jwtService.extractUserRole(token);
             }
+
+            System.out.println("Path: " + request.getRequestURI()
+                    + " | hasBearer: " + (authHeader != null && authHeader.startsWith("Bearer "))
+                    + " | email: " + email
+                    + " | roleClaim: " + role
+                    + " | auth: " + SecurityContextHolder.getContext().getAuthentication());
 
             if (email != null && userId != null && role != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = applicationContext.getBean(MyUserDetailsService.class).loadUserByUsername(email);
@@ -63,7 +70,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 }
             }
         } catch (Exception e) {
-
+            e.printStackTrace();
             System.err.println("JWT Authentication Failed: " + e.getMessage());
         }finally {
             // Always continue the filter chain so permitted routes and controllers execute

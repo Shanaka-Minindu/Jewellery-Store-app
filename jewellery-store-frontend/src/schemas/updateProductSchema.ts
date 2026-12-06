@@ -17,6 +17,7 @@ export const updateProductFormSchema = z.object({
     backMessageTitle: z.string().optional(),
     uploadImageTitle: z.string().optional(),
     additionalNotesTitle: z.string().optional(),
+    videoUrl: z.string().optional().nullable().or(z.literal("")),
   customMessagePrice: z
     .union([z.number(), z.string()])
     .optional()

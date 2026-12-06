@@ -8,7 +8,7 @@ const Home = () => {
     <div>
       
       <HeroVideoSection
-  videoSrc="/videos/header_video2.mp4"
+  videoSrc="/videos/header_2.mp4"
   posterSrc="/images/hero-poster.png"
   defaultCollection="women" // or "men"
 />

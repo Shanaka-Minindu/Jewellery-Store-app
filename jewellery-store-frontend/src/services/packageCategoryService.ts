@@ -5,12 +5,32 @@ import {
   PackageGender,
 } from '@/types/packageCategory';
 
+type WrappedPackageResponse =
+  | PackageCategoryResDto[]
+  | {
+      data?: PackageCategoryResDto[];
+      content?: PackageCategoryResDto[];
+      packageCategories?: PackageCategoryResDto[];
+    }
+  | null
+  | undefined;
+
+const extractArray = (raw: WrappedPackageResponse): PackageCategoryResDto[] => {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    if (Array.isArray(raw.data)) return raw.data;
+    if (Array.isArray(raw.content)) return raw.content;
+    if (Array.isArray(raw.packageCategories)) return raw.packageCategories;
+  }
+  return [];
+};
+
 export const packageCategoryService = {
   getAll: async (gender?: PackageGender): Promise<PackageCategoryResDto[]> => {
-    const response = await apiClient.get<PackageCategoryResDto[]>('/package-categories', {
+    const response = await apiClient.get<WrappedPackageResponse>('/package-categories', {
       params: gender ? { gender } : undefined,
     });
-    return response.data;
+    return extractArray(response.data);
   },
 
   create: async (payload: PackageCategoryReqDto): Promise<PackageCategoryResDto> => {
@@ -22,7 +42,10 @@ export const packageCategoryService = {
     id: number,
     payload: PackageCategoryReqDto
   ): Promise<PackageCategoryResDto> => {
-    const response = await apiClient.put<PackageCategoryResDto>(`/admin/package-categories/${id}`, payload);
+    const response = await apiClient.put<PackageCategoryResDto>(
+      `/admin/package-categories/${id}`,
+      payload
+    );
     return response.data;
   },
 

@@ -33,10 +33,6 @@ public class ProductService {
     @Autowired
     private PackageCategoryRepo packageCategoryRepo;
 
-
-    @Autowired
-    private ReviewRepo reviewRepo;
-
     @Autowired
     private S3Service s3Service;
 
@@ -52,6 +48,7 @@ public class ProductService {
         Product product = Product.builder()
                 .title(dto.getTitle())
                 .description(dto.getDescription())
+                .videoUrl(dto.getVideoUrl())
                 .productFor(dto.getProductFor())
                 .isNewArrival(dto.isNewArrival())
                 .hidePrice(dto.isHidePrice())
@@ -215,12 +212,11 @@ public class ProductService {
             throw new EntityNotFoundException("Product not found with ID: " + productId);
         }
 
-        List<Review> reviews = reviewRepo.findAllByProductId(productId);
-
         return DetailedProductView.builder()
                 .id(product.getId())
                 .title(product.getTitle())
                 .description(product.getDescription())
+                .videoUrl(product.getVideoUrl())
                 .productFor(product.getProductFor())
                 .isNewArrival(product.isNewArrival())
                 .hidePrice(product.isHidePrice())
@@ -234,7 +230,6 @@ public class ProductService {
                 .uploadImageTitle(product.getUploadImageTitle())
                 .allowImageUpload(product.isAllowImageUpload())
                 .customMessagePrice(product.getCustomMessagePrice())
-                .reviews(reviews)
                 .category(product.getCategory())
                 .packageCategories(product.getPackageCategories())
                 .variants(product.getVariants())
@@ -252,8 +247,18 @@ public class ProductService {
             product.setCategory(category);
         }
 
+        String oldVideoUrl = product.getVideoUrl();
+        String newVideoUrl = request.getVideoUrl();
+        String trimmedOldVideo = (oldVideoUrl != null && !oldVideoUrl.isBlank()) ? oldVideoUrl.trim() : null;
+        String trimmedNewVideo = (newVideoUrl != null && !newVideoUrl.isBlank()) ? newVideoUrl.trim() : null;
+
+        if (trimmedOldVideo != null && !Objects.equals(trimmedOldVideo, trimmedNewVideo)) {
+            s3Service.deleteFileFromS3(trimmedOldVideo);
+        }
+
         product.setTitle(request.getTitle());
         product.setDescription(request.getDescription());
+        product.setVideoUrl(trimmedNewVideo);
         product.setProductFor(request.getProductFor());
         product.setNewArrival(request.isNewArrival());
         product.setHidePrice(request.isHidePrice());
@@ -285,12 +290,14 @@ public class ProductService {
                 .flatMap(v -> v.getImages().stream())
                 .map(ProductImage::getImageUrl)
                 .filter(url -> url != null && !url.isBlank())
+                .map(String::trim)
                 .collect(Collectors.toSet());
 
         Set<String> incomingImageUrls = incomingColorDtos.stream()
                 .flatMap(v -> v.getImages() != null ? v.getImages().stream() : java.util.stream.Stream.empty())
                 .map(UpdateImageDto::getImageUrl)
                 .filter(url -> url != null && !url.isBlank())
+                .map(String::trim)
                 .collect(Collectors.toSet());
 
         for (String oldUrl : oldImageUrls) {
@@ -398,11 +405,16 @@ public class ProductService {
         Product updatedProduct = productRepo.save(product);
         return getProductById(updatedProduct.getId(), true);
     }
+
     @Transactional
     public void deleteProduct(Long id) {
         Product product = productRepo.findById(id).orElse(null);
         if (product == null) {
             return;
+        }
+
+        if (product.getVideoUrl() != null && !product.getVideoUrl().isBlank()) {
+            s3Service.deleteFileFromS3(product.getVideoUrl().trim());
         }
 
         Set<String> imageUrls = product.getVariants().stream()

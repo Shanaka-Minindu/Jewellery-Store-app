@@ -130,6 +130,12 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
   const [newColorCode, setNewColorCode] = useState("#000000");
   const [isCreatingColor, setIsCreatingColor] = useState(false);
   const isHydratingRef = useRef(false);
+
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
+const [existingVideoUrl, setExistingVideoUrl] = useState<string>("");
+
+
   useEffect(() => {
     if (product) {
       isHydratingRef.current = true;
@@ -257,6 +263,12 @@ console.log(product);
         prev.filter((id) => filteredPackageCategories.some((pkg) => pkg.id === id))
       );
     }
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(null);
+    setVideoPreviewUrl("");
+    setExistingVideoUrl(product.videoUrl || "");
     prevGenderRef.current = selectedGender;
   }, [selectedGender, setValue, filteredPackageCategories]);
 
@@ -299,6 +311,38 @@ console.log(product);
     } else if (updated.length === 0) {
       setActiveTabIdx(0);
     }
+  };
+
+  const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+  
+    if (!file.type.startsWith("video/")) {
+      toast.error("Please select a valid video file (MP4, WebM, MOV).");
+      return;
+    }
+  
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Video file must be 50MB or smaller.");
+      return;
+    }
+  
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+  
+    setVideoFile(file);
+    setVideoPreviewUrl(URL.createObjectURL(file));
+  };
+  
+  const handleRemoveVideo = () => {
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(null);
+    setVideoPreviewUrl("");
+    setExistingVideoUrl("");
+    setValue("videoUrl", "");
   };
 
   const handleSetPrimaryColor = (checked: boolean) => {
@@ -538,10 +582,14 @@ console.log(product);
           sizes: processedSizes,
         });
       }
-
+      let finalVideoUrl: string | null = existingVideoUrl.trim() || null;
+      if (videoFile) {
+        finalVideoUrl = await productService.uploadFileToS3(videoFile);
+      }
       const payload: UpdateProductReqDto = {
         title: formValues.title,
-        description: formValues.description,
+  description: formValues.description,
+  videoUrl: finalVideoUrl,
         productFor: formValues.productFor,
         isNewArrival: Boolean(formValues.isNewArrival),
         hidePrice: Boolean(formValues.hidePrice),
@@ -1211,6 +1259,58 @@ console.log(product);
               </div>
             </div>
           )}
+
+          {/* Product Video (Optional, 9:16 supported) */}
+<div className="border border-gray-200 rounded-2xl p-5 space-y-3 bg-gray-50/40">
+  <div className="flex items-center justify-between flex-wrap gap-2">
+    <div>
+      <h3 className="text-sm font-semibold text-gray-900">Product Video :</h3>
+      <p className="text-xs text-gray-500">
+        Optional 9:16 video. Removing or replacing it will clean up the previous S3 video on save.
+      </p>
+    </div>
+    {(videoPreviewUrl || existingVideoUrl) && (
+      <button
+        type="button"
+        onClick={handleRemoveVideo}
+        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" />
+        Remove Video
+      </button>
+    )}
+  </div>
+
+  <label className="flex flex-col items-center justify-center gap-1.5 px-4 py-4 bg-white border border-dashed border-gray-300 hover:border-black rounded-xl text-xs text-gray-700 cursor-pointer transition-colors">
+    <Upload className="w-4 h-4 text-gray-700" />
+    <span className="font-medium text-gray-900">
+      {videoFile
+        ? videoFile.name
+        : existingVideoUrl
+          ? "Click to replace existing video..."
+          : "Click to upload a video file (MP4, WebM, MOV)"}
+    </span>
+    <span className="text-[11px] text-gray-500">Max size: 50MB</span>
+    <input
+      type="file"
+      accept="video/*"
+      onChange={handleVideoSelect}
+      className="hidden"
+    />
+  </label>
+
+  {(videoPreviewUrl || existingVideoUrl) && (
+    <div className="pt-2 flex justify-center">
+      <video
+        src={videoPreviewUrl || existingVideoUrl}
+        controls
+        playsInline
+        preload="metadata"
+        className="aspect-[9/16] max-h-72 rounded-xl bg-black border border-gray-200 shadow-xs"
+      />
+    </div>
+  )}
+</div>
 
           {/* Form Footer Actions */}
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">

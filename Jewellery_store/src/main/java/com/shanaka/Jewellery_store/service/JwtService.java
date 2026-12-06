@@ -30,7 +30,7 @@ public class JwtService {
                 .setClaims(claims)
                 .setSubject(email)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis()+1000*60*3))
+                .setExpiration(new Date(System.currentTimeMillis() + 1000L * 60 * 60)) // 1 hour
                 .signWith(getKey(), SignatureAlgorithm.HS256).compact();
 
     }
@@ -60,6 +60,7 @@ public class JwtService {
             Claims claims = extractAllClaims(token);
             return "ACCESS".equals(claims.get("tokenType"));
         } catch (Exception e) {
+            System.err.println("isAccessToken failed: " + e.getClass().getSimpleName() + " - " + e.getMessage());
             return false;
         }
     }

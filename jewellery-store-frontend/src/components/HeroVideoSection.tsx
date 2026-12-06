@@ -88,22 +88,22 @@ export const HeroVideoSection: React.FC<HeroVideoSectionProps> = ({
       {/* Subtle gradient overlay for crisp text contrast */}
       <div
         aria-hidden="true"
-        className="absolute inset-0  from-black/75 via-black/40 to-transparent pointer-events-none"
+        className="absolute inset-0 to-transparent pointer-events-none"
       />
 
       {/* Left-aligned Editorial Content */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-12 lg:px-16 py-24">
         <div className="max-w-2xl space-y-5">
-          <div className="space-y-1 text-[10px] sm:text-xs font-medium tracking-[0.50em] text-mauve-600 uppercase">
+          <div className="space-y-1 text-[10px] sm:text-xs font-medium tracking-[0.50em] text-[f5f0e6] uppercase text-shadow-lg text-shadow-black/40">
             <p>ELEVATE YOUR STYLE WITH JEWELLERY</p>
             <p>FIT FOR YOUR UNIQUE TASTE</p>
           </div>
 
-          <h1 className="text-6xl sm:text-8xl lg:text-[100px] font-serif font-normal leading-none text-rose-900 uppercase">
+          <h1 className="text-6xl sm:text-8xl lg:text-[100px] font-serif font-normal leading-none  text-[#f5f0e6] uppercase text-shadow-lg text-shadow-black/40">
             Ruby & Rue
           </h1>
 
-          <p className=" sm:text-lg font-serif leading-relaxed text-mist-800 max-w-6xl">
+          <p className=" sm:text-xl font-serif leading-relaxed text-[#f5f0e6] max-w-6xl text-shadow-lg text-shadow-black/40">
             Elevate Your Look With Real Elegant High Quality Jewellery
             <br />
             Picked Carefully For Your Unique Taste To Take Your Outfit To The Next Level.
@@ -115,7 +115,7 @@ export const HeroVideoSection: React.FC<HeroVideoSectionProps> = ({
             <button
               type="button"
               onClick={handleViewCollection}
-              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-rose-900 hover:bg-gray-100 text-white text-[11px] font-semibold tracking-[0.18em] uppercase transition-all cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full  bg-black hover:bg-gray-500  text-white text-[11px] font-semibold tracking-[0.18em] uppercase transition-all cursor-pointer shadow-sm"
             >
               <span>VIEW OUR COLLECTION</span>
               <span aria-hidden="true" className="text-xs leading-none">

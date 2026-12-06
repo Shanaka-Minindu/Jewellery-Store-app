@@ -20,6 +20,8 @@ public class ProductReqDto {
 
     private String description;
 
+    private String videoUrl;
+
     private List<Long> packageCategoryIds;
 
     @NotNull(message = "Product gender target is required")

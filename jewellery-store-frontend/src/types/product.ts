@@ -38,6 +38,7 @@ export interface ProductColorReqDto {
 export interface ProductReqDto {
   title: string;
   description?: string;
+  videoUrl?: string;
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
@@ -59,6 +60,7 @@ export interface ProductReqDto {
 export interface ProductFormValues {
   title: string;
   description?: string;
+  videoUrl?: string;
   productFor: "MALE" | "FEMALE" | "UNISEX";
   categoryId: number;
   isNewArrival: boolean;
@@ -163,6 +165,7 @@ export interface DetailedProductView {
   id: number;
   title: string;
   description?: string;
+  videoUrl?: string | null;
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
@@ -197,6 +200,7 @@ export interface CartItem {
   price: number; // Final unit price (basePrice + packageExtraPrice + customMessageExtraPrice)
   basePrice?: number;
   quantity: number;
+  itemCode:string;
   image: string;
   colorCode: string;
   maxStock: number;

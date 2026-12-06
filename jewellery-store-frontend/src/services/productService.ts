@@ -6,30 +6,32 @@ import {
   ProductReqDto,
 } from "@/types/product";
 import { UpdateProductReqDto } from "@/types/updateProduct";
+import axios from "axios";
 
 export const productService = {
   getPresignedUrl: async (fileName: string, fileType: string): Promise<string> => {
-    const response = await apiClient.get<{ uploadUrl: string }>("/product/presigned-url", {
+    const response = await apiClient.get<{ uploadUrl: string }>('/admin/product/presigned-url', {
       params: { fileName, fileType },
     });
     return response.data.uploadUrl;
   },
 
   uploadFileToS3: async (file: File): Promise<string> => {
-    const uploadUrl = await productService.getPresignedUrl(file.name, file.type);
+    const contentType = file.type || 'application/octet-stream';
+    const uploadUrl = await productService.getPresignedUrl(file.name, contentType);
 
-    await apiClient.put(uploadUrl, file, {
+    await axios.put(uploadUrl, file, {
       headers: {
-        "Content-Type": file.type,
+        'Content-Type': contentType,
       },
-      baseURL: undefined,
+      withCredentials: false,
     });
 
-    return uploadUrl.split("?")[0];
+    return uploadUrl.split('?')[0];
   },
 
   createProduct: async (data: ProductReqDto): Promise<{ id: number; message: string }> => {
-    const response = await apiClient.post("/product", data);
+    const response = await apiClient.post("admin/product", data);
     return response.data;
   },
   getAllProductsForAdmin: async (filters: AllProductsReqWithFiltersDto): Promise<AllProductResDto[]> => {

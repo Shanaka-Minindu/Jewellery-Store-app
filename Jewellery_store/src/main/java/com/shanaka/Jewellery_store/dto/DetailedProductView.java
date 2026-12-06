@@ -15,6 +15,7 @@ public class DetailedProductView {
     private Long id;
     private String title;
     private String description;
+    private String videoUrl;
     private Gender productFor;
     private boolean isNewArrival;
     private boolean hidePrice;
@@ -42,9 +43,11 @@ public class DetailedProductView {
     private String uploadImageTitle;
     private String additionalNotesTitle;
 
-
     private Category category;
-    private List<Review> reviews = new ArrayList<>();
+
+    @Builder.Default
     private List<ProductColorVariant> variants = new ArrayList<>();
+
+    @Builder.Default
     private List<PackageCategory> packageCategories = new ArrayList<>();
 }

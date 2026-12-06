@@ -136,6 +136,53 @@ export const AddProduct: React.FC<AddProductProps> = ({
   const [newColorCode, setNewColorCode] = useState("#000000");
   const [isCreatingColor, setIsCreatingColor] = useState(false);
 
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
+const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>("");
+
+const safePackageCategories = Array.isArray(packageCategories) ? packageCategories : [];
+
+const filteredPackageCategories = useMemo(
+  () =>
+    safePackageCategories.filter((pkg) =>
+      matchesProductGender(pkg.gender, selectedGender)
+    ),
+  [safePackageCategories, selectedGender]
+);
+
+const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (!file.type.startsWith("video/")) {
+    toast.error("Please select a valid video file (e.g., MP4, WebM).");
+    return;
+  }
+
+  // Optional 50MB limit check—adjust if needed
+  if (file.size > 50 * 1024 * 1024) {
+    toast.error("Video file must be 50MB or smaller.");
+    return;
+  }
+
+  if (videoPreviewUrl) {
+    URL.revokeObjectURL(videoPreviewUrl);
+  }
+
+  setVideoFile(file);
+  setVideoPreviewUrl(URL.createObjectURL(file));
+  setUploadedVideoUrl("");
+};
+
+const handleClearVideo = () => {
+  if (videoPreviewUrl) {
+    URL.revokeObjectURL(videoPreviewUrl);
+  }
+  setVideoFile(null);
+  setVideoPreviewUrl("");
+  setUploadedVideoUrl("");
+  setValue("videoUrl", "");
+};
   useEffect(() => {
     const loadInitialData = async () => {
       try {
@@ -158,10 +205,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
     [categories, selectedGender]
   );
 
-  const filteredPackageCategories = useMemo(
-    () => packageCategories.filter((pkg) => matchesProductGender(pkg.gender, selectedGender)),
-    [packageCategories, selectedGender]
-  );
+
 
   // When gender changes, clear mismatched category and package selections
   useEffect(() => {
@@ -436,10 +480,15 @@ export const AddProduct: React.FC<AddProductProps> = ({
           sizes: formattedSizes,
         });
       }
-
+      let finalVideoUrl = uploadedVideoUrl || formValues.videoUrl?.trim() || undefined;
+      if (videoFile) {
+        finalVideoUrl = await productService.uploadFileToS3(videoFile);
+        setUploadedVideoUrl(finalVideoUrl);
+      }
       const payload: ProductReqDto = {
         title: formValues.title,
-        description: formValues.description,
+  description: formValues.description,
+  videoUrl: finalVideoUrl,
         productFor: formValues.productFor,
         isNewArrival: Boolean(formValues.isNewArrival),
         hidePrice: Boolean(formValues.hidePrice),
@@ -780,7 +829,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
-            {masterColors.map((col) => {
+          {(Array.isArray(masterColors) ? masterColors : []).map((col) => {
               const isSelected = selectedColors.some((sc) => sc.colorId === col.id);
               return (
                 <button
@@ -1121,6 +1170,53 @@ export const AddProduct: React.FC<AddProductProps> = ({
                       </div>
                     ))}
                   </div>
+                  {/* Product Video (Optional, 9:16 supported) */}
+<div className="border border-gray-200 rounded-2xl p-6 space-y-3 bg-gray-50/40">
+  <div className="flex items-center justify-between flex-wrap gap-2">
+    <div>
+      <h3 className="text-base font-semibold text-gray-900">Product Video :</h3>
+      <p className="text-xs text-gray-500">
+        Optional promotional video (9:16 vertical recommended). Uploaded to S3 on submit.
+      </p>
+    </div>
+    {videoFile && (
+      <button
+        type="button"
+        onClick={handleClearVideo}
+        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 cursor-pointer"
+      >
+        <X className="w-3.5 h-3.5" />
+        Remove Video
+      </button>
+    )}
+  </div>
+
+  <label className="flex flex-col items-center justify-center gap-2 px-4 py-6 bg-white border border-dashed border-gray-300 hover:border-black rounded-xl text-xs text-gray-700 cursor-pointer transition-colors">
+    <Upload className="w-4 h-4 text-gray-700" />
+    <span className="font-medium text-gray-900">
+      {videoFile ? videoFile.name : "Click to select a video file (MP4, WebM, MOV)"}
+    </span>
+    <span className="text-[11px] text-gray-500">Max size: 50MB</span>
+    <input
+      type="file"
+      accept="video/*"
+      onChange={handleVideoSelect}
+      className="hidden"
+    />
+  </label>
+
+  {videoPreviewUrl && (
+    <div className="pt-2 flex justify-center">
+      <video
+        src={videoPreviewUrl}
+        controls
+        playsInline
+        preload="metadata"
+        className="aspect-[9/16] max-h-80 rounded-xl bg-black border border-gray-200 shadow-xs"
+      />
+    </div>
+  )}
+</div>
                 </div>
               </div>
             )}

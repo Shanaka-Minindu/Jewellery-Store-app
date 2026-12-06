@@ -14,8 +14,10 @@ import java.util.List;
 public class UpdateProductRequest {
     private String title;
     private String description;
+    private String videoUrl;
     private Gender productFor;
     private List<Long> packageCategoryIds = new ArrayList<>();
+
     @JsonProperty("isNewArrival")
     private boolean newArrival;
 

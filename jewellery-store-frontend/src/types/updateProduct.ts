@@ -29,6 +29,7 @@ export interface UpdateVariantReqDto {
 export interface UpdateProductReqDto {
   title: string;
   description?: string;
+  videoUrl?: string | null;
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;

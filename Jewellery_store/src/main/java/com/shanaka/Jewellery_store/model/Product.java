@@ -47,6 +47,9 @@ public class Product {
     @Column(nullable = false, name = "is_hidden")
     private boolean isHidden = false;
 
+    @Column(name = "video_url", columnDefinition = "TEXT")
+    private String videoUrl;
+
     @Column( length = 150, name = "front_message_title")
     private String frontMessageTitle;
 

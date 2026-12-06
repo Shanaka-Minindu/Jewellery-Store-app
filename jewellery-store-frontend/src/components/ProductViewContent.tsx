@@ -10,11 +10,11 @@ import {
   ProductSizeVariant,
 } from "@/types/product";
 import { useCartStore } from "@/store/useCartStore";
+import { useBuyNowStore } from "@/store/useBuyNowStore";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import Image from "next/image";
 import {
-  Star,
   ChevronDown,
   ChevronUp,
   ShoppingBag,
@@ -25,6 +25,7 @@ import {
   Minus,
   Truck,
   Upload,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminProductDeleteAndEdit } from "@/components/ui/admin/adminProductDeleteAndEdit";
@@ -40,6 +41,10 @@ interface ProductViewContentProps {
 }
 
 export const CHECKOUT_STORAGE_KEY = "meynora_checkout_data";
+
+type GalleryMediaItem =
+  | { kind: "image"; id: string | number; url: string; alt: string }
+  | { kind: "video"; id: string; url: string; title: string };
 
 const formatRs = (amount: number) =>
   `Rs ${Number(amount || 0).toLocaleString("en-US", {
@@ -64,7 +69,7 @@ const pickCheapestSize = (sizes: ProductSizeVariant[]): ProductSizeVariant | nul
   );
 };
 
-const ALLOWED_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
+const ALLOWED_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]);
 
 export default function ProductViewContent({ params }: ProductViewContentProps) {
   const [productId, setProductId] = useState<string | null>(null);
@@ -74,9 +79,11 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   );
   const [selectedSizeVariant, setSelectedSizeVariant] = useState<ProductSizeVariant | null>(null);
   const [selectedPackageKey, setSelectedPackageKey] = useState<string>("default");
-  const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
-  const [showAllImages, setShowAllImages] = useState<boolean>(false);
+  const [orderedColorVariants, setOrderedColorVariants] = useState<ProductColorVariant[]>([]);
+  const [selectedMediaIdx, setSelectedMediaIdx] = useState<number>(0);
+  const [showAllMedia, setShowAllMedia] = useState<boolean>(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
+  const [isPersonalizeOpen, setIsPersonalizeOpen] = useState<boolean>(false);
   const [isDescOpen, setIsDescOpen] = useState<boolean>(true);
   const [quantity, setQuantity] = useState<number>(1);
 
@@ -88,12 +95,12 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const [uploadedImageName, setUploadedImageName] = useState<string>("");
 
   const { addToCart } = useCartStore();
+  const { setBuyNowItem } = useBuyNowStore();
   const router = useRouter();
   const searchParams = useSearchParams();
 
-    const { token, role, hasHydrated } = useAuthStore();
-  
-    const isAuthorized = Boolean(token && role && ALLOWED_ROLES.has(role));
+  const { token, role } = useAuthStore();
+  const isAuthorized = Boolean(token && role && ALLOWED_ROLES.has(role));
 
   useEffect(() => {
     params.then((p) => setProductId(p.productId));
@@ -106,23 +113,26 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         const data = await productService.getDetailedProductById(productId);
         setProduct(data);
 
+        const variantsList = data.variants || [];
+        setOrderedColorVariants(variantsList);
+
         const queryColorId = Number(searchParams.get("colorVariantId"));
         const querySizeId = Number(searchParams.get("sizeVariantId"));
         const queryPackageOptionId = Number(searchParams.get("packageOptionId"));
 
-        if (data.variants && data.variants.length > 0) {
+        if (variantsList.length > 0) {
           const matchedColor =
-            (queryColorId && data.variants.find((cv) => cv.id === queryColorId)) ||
+            (queryColorId && variantsList.find((cv) => cv.id === queryColorId)) ||
             (querySizeId &&
-              data.variants.find((cv) => cv.sizeVariants?.some((sv) => sv.id === querySizeId)));
+              variantsList.find((cv) => cv.sizeVariants?.some((sv) => sv.id === querySizeId)));
 
-          let bestColor = matchedColor || data.variants[0];
+          let bestColor = matchedColor || variantsList[0];
           let bestSize =
             (querySizeId && bestColor.sizeVariants?.find((sv) => sv.id === querySizeId)) ||
             pickCheapestSize(bestColor.sizeVariants || []);
 
           if (!matchedColor && !querySizeId) {
-            for (const cv of data.variants) {
+            for (const cv of variantsList) {
               const candidateSize = pickCheapestSize(cv.sizeVariants || []);
               if (
                 candidateSize &&
@@ -136,7 +146,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
 
           setSelectedColorVariant(bestColor);
           setSelectedSizeVariant(bestSize);
-          setSelectedImageIdx(0);
+          setSelectedMediaIdx(0);
           setQuantity(1);
         }
 
@@ -164,6 +174,35 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     [packageOptions, selectedPackageKey]
   );
 
+  // Build gallery media: all variant images (with selected color's images prioritized at the top) + 9:16 video
+  const galleryMedia: GalleryMediaItem[] = useMemo(() => {
+    if (!product) return [];
+
+    const sourceVariants =
+      orderedColorVariants.length > 0 ? orderedColorVariants : product.variants || [];
+
+    const imageItems: GalleryMediaItem[] = sourceVariants.flatMap((cv) =>
+      (cv.images || []).map((img, i) => ({
+        kind: "image" as const,
+        id: img.id ?? `${cv.id}-${i}`,
+        url: img.imageUrl,
+        alt: `${product.title} - ${cv.color?.colorName || "variant"}`,
+      }))
+    );
+
+    const items: GalleryMediaItem[] = [...imageItems];
+    if (product.videoUrl && product.videoUrl.trim().length > 0) {
+      items.push({
+        kind: "video",
+        id: `video-${product.id}`,
+        url: product.videoUrl.trim(),
+        title: `${product.title} video`,
+      });
+    }
+
+    return items;
+  }, [product, orderedColorVariants]);
+
   if (!product || !selectedColorVariant) {
     return (
       <div className="py-20 text-center text-gray-500 font-medium">
@@ -171,12 +210,6 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       </div>
     );
   }
-
-  const totalReviews = product.reviews?.length || 0;
-  const averageRating =
-    totalReviews > 0
-      ? product.reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews
-      : 0;
 
   const activeSize = selectedSizeVariant;
   const maxStock = activeSize ? activeSize.quantity ?? 0 : 0;
@@ -206,8 +239,12 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     (allowFront && frontMessage.trim().length > 0) ||
     (allowBack && backMessage.trim().length > 0);
 
+  const hasUploadedCustomImage = allowImgUpload && uploadedImageBase64.trim().length > 0;
+
   const customMessageExtraPrice =
-    hasEnteredMessage && product.customMessagePrice ? Number(product.customMessagePrice) : 0;
+    (hasEnteredMessage || hasUploadedCustomImage) && product.customMessagePrice
+      ? Number(product.customMessagePrice)
+      : 0;
 
   const unitFinalPrice = basePrice + packageExtraPrice + customMessageExtraPrice;
   const lineTotalPrice = unitFinalPrice * quantity;
@@ -226,23 +263,37 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     frontMessage: allowFront ? frontMessage.trim() : undefined,
     backMessage: allowBack ? backMessage.trim() : undefined,
     additionalNotes: allowNotes ? additionalNotes.trim() : undefined,
-    uploadedImageBase64: allowImgUpload ? uploadedImageBase64 || undefined : undefined,
-    uploadedImageName: allowImgUpload ? uploadedImageName || undefined : undefined,
+    uploadedImageBase64: hasUploadedCustomImage ? uploadedImageBase64 : undefined,
+    uploadedImageName: hasUploadedCustomImage ? uploadedImageName || undefined : undefined,
   };
 
-  const images = selectedColorVariant.images || [];
-  const visibleImages = showAllImages ? images : images.slice(0, 5);
-  const availableSizes = selectedColorVariant.sizeVariants || [];
+  const activeColorImages = selectedColorVariant.images || [];
+  const primaryDisplayImage =
+    activeColorImages[0]?.imageUrl ||
+    (galleryMedia.find((m) => m.kind === "image") as { url: string } | undefined)?.url ||
+    "/placeholder.png";
 
+  const activeMediaItem = galleryMedia[selectedMediaIdx] || null;
+  const thumbnailMedia = galleryMedia.slice(1);
+  const visibleThumbnails = showAllMedia ? thumbnailMedia : thumbnailMedia.slice(0, 4);
+  const availableSizes: ProductSizeVariant[] = selectedColorVariant.sizeVariants || [];
   const handleSelectColor = (colorVariant: ProductColorVariant) => {
     setSelectedColorVariant(colorVariant);
+
+    // Move selected color variant's images to the top while keeping remaining variants
+    setOrderedColorVariants((prev) => {
+      const base = prev.length > 0 ? prev : product.variants || [];
+      const rest = base.filter((cv) => cv.id !== colorVariant.id);
+      return [colorVariant, ...rest];
+    });
+
     const defaultSize =
       colorVariant.sizeVariants?.find((s) => s.isPrimary) ||
       pickCheapestSize(colorVariant.sizeVariants || []) ||
       null;
     setSelectedSizeVariant(defaultSize);
-    setSelectedImageIdx(0);
-    setShowAllImages(false);
+    setSelectedMediaIdx(0);
+    setShowAllMedia(false);
     setQuantity(1);
   };
 
@@ -286,9 +337,10 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         colorName: selectedColorVariant.color.colorName,
         colorCode: selectedColorVariant.color.colorCode,
         size: activeSize.size || "",
+        itemCode: activeSize.itemCode || "",
         quantity,
         lineTotalPrice,
-        image: images[0]?.imageUrl || "",
+        image: primaryDisplayImage,
         maxStock,
         packageOption: cleanPackageInfo,
         customizations,
@@ -323,7 +375,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       price: unitFinalPrice,
       basePrice,
       quantity,
-      image: images[0]?.imageUrl || "",
+      itemCode: activeSize.itemCode || "",
+      image: primaryDisplayImage,
       maxStock,
       packageOption: cleanPackageInfo,
       customizations,
@@ -339,6 +392,30 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       toast.error("Selected size/variant is out of stock.");
       return;
     }
+
+    const { key: _key, ...cleanPackageInfo } = activePackage;
+
+    setBuyNowItem({
+      productId: product.id,
+      productTitle: product.title,
+      gender: product.productFor,
+      variantId: activeSize.id,
+      colorVariantId: selectedColorVariant.id,
+      colorName: selectedColorVariant.color.colorName,
+      colorCode: selectedColorVariant.color.colorCode,
+      size: activeSize.size || "",
+      itemCode: activeSize.itemCode || "",
+      quantity,
+      price: unitFinalPrice,
+      basePrice,
+      lineTotalPrice,
+      image: primaryDisplayImage,
+      maxStock,
+      packageOption: cleanPackageInfo,
+      customizations,
+      priceBreakdown,
+      savedAt: new Date().toISOString(),
+    });
 
     persistCheckoutSnapshot("buy_now");
 
@@ -361,59 +438,105 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     }
   }
 
-  console.log(product)
-
   return (
     <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
-      {isAuthorized &&<AdminProductDeleteAndEdit productDetails={product} onProductDeleted={deletePro} />}
+      {isAuthorized && (
+        <AdminProductDeleteAndEdit productDetails={product} onProductDeleted={deletePro} />
+      )}
 
-      {/* Left Column: Color-Level Image Gallery */}
+      {/* Left Column: Full-Size First Image + Variant Images & 9:16 Video */}
       <div className="space-y-4 w-full">
         <div
-          onClick={() => images.length > 0 && setIsLightboxOpen(true)}
-          className="relative w-full h-[720px] bg-gray-100 rounded-2xl overflow-hidden cursor-pointer group shadow-sm"
+          onClick={() => activeMediaItem?.kind === "image" && setIsLightboxOpen(true)}
+          className="relative w-full h-[720px] bg-gray-100 rounded-2xl overflow-hidden group shadow-sm flex items-center justify-center"
         >
-          <Image
-            src={images[selectedImageIdx]?.imageUrl || images[0]?.imageUrl || "/placeholder.png"}
-            alt={product.title}
-            fill
-            unoptimized
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-          <div className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity">
-            <Maximize2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          {visibleImages.map((img, idx) => (
-            <div
-              key={img.id ?? idx}
-              onClick={() => setSelectedImageIdx(idx)}
-              className={`relative h-[280px] rounded-xl overflow-hidden bg-gray-100 cursor-pointer border-2 transition-all ${
-                selectedImageIdx === idx
-                  ? "border-black"
-                  : "border-transparent opacity-80 hover:opacity-100"
-              }`}
-            >
-              <Image
-                src={img.imageUrl}
-                alt="thumbnail"
-                fill
-                unoptimized
-                className="object-cover"
+          {activeMediaItem?.kind === "video" ? (
+            <div className="w-full h-full flex items-center justify-center bg-black py-4">
+              <video
+                src={activeMediaItem.url}
+                controls
+                playsInline
+                preload="metadata"
+                className="h-full aspect-[9/16] max-w-full object-cover rounded-xl shadow-md"
               />
             </div>
-          ))}
+          ) : (
+            <>
+              <Image
+                src={activeMediaItem?.url || primaryDisplayImage}
+                alt={product.title}
+                fill
+                unoptimized
+                className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer"
+              />
+              {galleryMedia.length > 0 && (
+                <div className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Maximize2 className="w-5 h-5" />
+                </div>
+              )}
+            </>
+          )}
         </div>
 
-        {images.length > 5 && (
+        {/* Remaining Images & 9:16 Video Grid */}
+        {thumbnailMedia.length > 0 && (
+          <div className="grid grid-cols-2 gap-4 items-start">
+            {visibleThumbnails.map((media, idx) => {
+              const actualIdx = idx + 1;
+              const isSelected = selectedMediaIdx === actualIdx;
+
+              if (media.kind === "video") {
+                return (
+                  <div
+                    key={media.id}
+                    onClick={() => setSelectedMediaIdx(actualIdx)}
+                    className={`relative w-full aspect-[9/16] rounded-xl overflow-hidden bg-black cursor-pointer border-2 transition-all ${
+                      isSelected
+                        ? "border-black ring-2 ring-black"
+                        : "border-transparent opacity-90 hover:opacity-100"
+                    }`}
+                  >
+                    <video
+                      src={media.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={media.id}
+                  onClick={() => setSelectedMediaIdx(actualIdx)}
+                  className={`relative h-[280px] rounded-xl overflow-hidden bg-gray-100 cursor-pointer border-2 transition-all ${
+                    isSelected
+                      ? "border-black"
+                      : "border-transparent opacity-80 hover:opacity-100"
+                  }`}
+                >
+                  <Image
+                    src={media.url}
+                    alt={media.alt}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {thumbnailMedia.length > 4 && (
           <button
             type="button"
-            onClick={() => setShowAllImages(!showAllImages)}
+            onClick={() => setShowAllMedia(!showAllMedia)}
             className="text-xs font-semibold text-gray-900 underline cursor-pointer pt-1 block text-center w-full"
           >
-            {showAllImages ? "Show Less" : `Show All Images (${images.length})`}
+            {showAllMedia ? "Show Less" : `Show More (${thumbnailMedia.length})`}
           </button>
         )}
       </div>
@@ -424,22 +547,9 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
           <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-gray-900 uppercase">
             {product.title}
           </h1>
-
-          <div className="flex items-center gap-2 mt-2">
-            <div className="flex items-center text-black">
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  className={`w-4 h-4 ${
-                    i < Math.round(averageRating) ? "fill-current" : "text-gray-300"
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="text-xs text-gray-600 font-medium">
-              {totalReviews} {totalReviews === 1 ? "review" : "reviews"}
-            </span>
-          </div>
+          {activeSize?.itemCode && (
+            <p className="text-xs text-gray-500 mt-1">Code: {activeSize.itemCode}</p>
+          )}
         </div>
 
         {!product.hidePrice && activeSize && (
@@ -467,7 +577,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
                 Base: {formatRs(basePrice)}
                 {packageExtraPrice > 0 ? ` + Package: ${formatRs(packageExtraPrice)}` : ""}
                 {customMessageExtraPrice > 0
-                  ? ` + Custom Message: ${formatRs(customMessageExtraPrice)}`
+                  ? ` + Customization: ${formatRs(customMessageExtraPrice)}`
                   : ""}
               </p>
             )}
@@ -544,113 +654,148 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
           </div>
         )}
 
-        {/* Package Options (hidden automatically if product has no package options) */}
+        {/* Package Options */}
         <PackageOptionSelector
           options={packageOptions}
           selectedKey={activePackage.key}
           onSelect={(opt) => setSelectedPackageKey(opt.key)}
         />
 
-        {/* Conditional Customer Customizations */}
+        {/* Collapsible "Personalize your order" with Glowing Closed State */}
         {(allowFront || allowBack || allowNotes || allowImgUpload) && (
-          <div className="border border-gray-200 rounded-2xl p-4 space-y-4 bg-gray-50/50">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
-                Personalization & Custom Options
-              </span>
-              {(allowFront || allowBack) &&
-                product.customMessagePrice !== undefined &&
-                Number(product.customMessagePrice) > 0 && (
-                  <span className="text-xs font-semibold text-gray-700 bg-white border border-gray-200 px-2.5 py-1 rounded-full">
-                    +{formatRs(Number(product.customMessagePrice))} message charge
-                  </span>
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => setIsPersonalizeOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-left transition-all cursor-pointer ${
+                !isPersonalizeOpen
+                  ? "bg-white border border-emerald-400/80 ring-2 ring-emerald-400/70 shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_26px_rgba(16,185,129,0.5)]"
+                  : "bg-gray-100/80 border border-gray-200"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-gray-900">
+                {!isPersonalizeOpen && (
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 )}
-            </div>
-
-            {allowFront && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-800">
-                  {product.frontMessageTitle || "Front Side Message"}
-                </label>
-                <input
-                  type="text"
-                  value={frontMessage}
-                  onChange={(e) => setFrontMessage(e.target.value)}
-                  placeholder="Enter front message..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                />
-              </div>
-            )}
-
-            {allowBack && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-800">
-                  {product.backMessageTitle || "Back Side Message"}
-                </label>
-                <input
-                  type="text"
-                  value={backMessage}
-                  onChange={(e) => setBackMessage(e.target.value)}
-                  placeholder="Enter back message..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                />
-              </div>
-            )}
-
-            {allowNotes && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-800">
-                  {product.additionalNotesTitle || "Additional Notes"}
-                </label>
-                <textarea
-                  rows={2}
-                  value={additionalNotes}
-                  onChange={(e) => setAdditionalNotes(e.target.value)}
-                  placeholder="Enter any extra instructions..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                />
-              </div>
-            )}
-
-            {allowImgUpload && (
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-800">
-                  {product.uploadImageTitle || "Upload Custom Image"}
-                </label>
-                <div className="flex items-center gap-3">
-                  <label className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-dashed border-gray-300 hover:border-black rounded-xl text-xs font-medium text-gray-700 cursor-pointer transition-colors">
-                    <Upload className="w-4 h-4" />
-                    <span className="truncate">
-                      {uploadedImageName || "Choose an image file..."}
+                Personalize your order
+                {product.customMessagePrice !== undefined &&
+                  Number(product.customMessagePrice) > 0 && (
+                    <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      +{formatRs(Number(product.customMessagePrice))}
                     </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleCustomImageChange}
-                      className="hidden"
-                    />
-                  </label>
-                  {uploadedImageBase64 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUploadedImageBase64("");
-                        setUploadedImageName("");
-                      }}
-                      className="px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
-                    >
-                      Clear
-                    </button>
                   )}
+              </span>
+
+              {isPersonalizeOpen ? (
+                <ChevronUp className="w-4 h-4 text-gray-700 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-emerald-700 shrink-0" />
+              )}
+            </button>
+
+            {isPersonalizeOpen && (
+              <div className="border border-gray-200 rounded-2xl p-4 space-y-4 bg-white shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-gray-900">
+                    Personalization &amp; Custom Options
+                  </span>
+                  {product.customMessagePrice !== undefined &&
+                    Number(product.customMessagePrice) > 0 && (
+                      <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-full">
+                        +{formatRs(Number(product.customMessagePrice))} customization charge
+                      </span>
+                    )}
                 </div>
-                {uploadedImageBase64 && (
-                  <div className="pt-1 flex items-center gap-2.5">
-                    <img
-                      src={uploadedImageBase64}
-                      alt={uploadedImageName || "Uploaded preview"}
-                      className="w-12 h-12 rounded-lg object-cover border border-gray-200"
+
+                {allowFront && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-gray-700">
+                      {product.frontMessageTitle || "Front message Title :"}
+                    </label>
+                    <input
+                      type="text"
+                      value={frontMessage}
+                      onChange={(e) => setFrontMessage(e.target.value)}
+                      placeholder="Enter front message..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
                     />
-                    <span className="text-xs text-gray-600 truncate">{uploadedImageName}</span>
+                  </div>
+                )}
+
+                {allowBack && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-gray-700">
+                      {product.backMessageTitle || "Back message Title :"}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={backMessage}
+                      onChange={(e) => setBackMessage(e.target.value)}
+                      placeholder="Enter back message..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                    />
+                  </div>
+                )}
+
+                {allowNotes && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-gray-700">
+                      {product.additionalNotesTitle || "Additional Notes Title :"}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={additionalNotes}
+                      onChange={(e) => setAdditionalNotes(e.target.value)}
+                      placeholder="Enter any extra instructions..."
+                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                    />
+                  </div>
+                )}
+
+                {allowImgUpload && (
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-gray-700">
+                      {product.uploadImageTitle || "Image Upload box:"}
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <label className="flex-1 flex flex-col items-center justify-center gap-1.5 px-4 py-5 bg-sky-50/60 border border-dashed border-sky-200 hover:border-sky-400 rounded-2xl text-xs text-gray-700 cursor-pointer transition-colors text-center">
+                        <Upload className="w-4 h-4 text-sky-600" />
+                        <span className="font-medium text-gray-800 truncate max-w-full">
+                          {uploadedImageName || "Click To Upload or drag and drop"}
+                        </span>
+                        <span className="text-[11px] text-gray-500">
+                          Maximum file size for this demo: 3MB
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleCustomImageChange}
+                          className="hidden"
+                        />
+                      </label>
+                      {uploadedImageBase64 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadedImageBase64("");
+                            setUploadedImageName("");
+                          }}
+                          className="px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    {uploadedImageBase64 && (
+                      <div className="pt-1 flex items-center gap-2.5">
+                        <img
+                          src={uploadedImageBase64}
+                          alt={uploadedImageName || "Uploaded preview"}
+                          className="w-12 h-12 rounded-lg object-cover border border-gray-200"
+                        />
+                        <span className="text-xs text-gray-600 truncate">{uploadedImageName}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -729,18 +874,18 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         )}
       </div>
 
-      {/* Lightbox Modal */}
-      {isLightboxOpen && images.length > 0 && (
+      {/* Lightbox Modal (Images Only) */}
+      {isLightboxOpen && activeMediaItem?.kind === "image" && (
         <div
           className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 outline-none"
           tabIndex={0}
           onKeyDown={(e) => {
             if (e.key === "Escape") setIsLightboxOpen(false);
             if (e.key === "ArrowLeft") {
-              setSelectedImageIdx((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+              setSelectedMediaIdx((prev) => (prev > 0 ? prev - 1 : galleryMedia.length - 1));
             }
             if (e.key === "ArrowRight") {
-              setSelectedImageIdx((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+              setSelectedMediaIdx((prev) => (prev < galleryMedia.length - 1 ? prev + 1 : 0));
             }
           }}
         >
@@ -753,35 +898,13 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
           </button>
 
           <div className="absolute top-6 left-6 text-white/70 text-sm font-medium">
-            {selectedImageIdx + 1} / {images.length}
+            {selectedMediaIdx + 1} / {galleryMedia.length}
           </div>
 
           <div className="relative w-full max-w-5xl h-[85vh] flex items-center justify-center">
-            {images.length > 1 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedImageIdx((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-                }}
-                className="absolute left-4 z-10 bg-white/10 hover:bg-white/20 text-white p-3 rounded-full backdrop-blur-sm transition-all cursor-pointer"
-                aria-label="Previous image"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
-            )}
-
             <div className="relative w-full h-full">
               <Image
-                src={images[selectedImageIdx]?.imageUrl || ""}
+                src={activeMediaItem.url}
                 alt="fullscreen view"
                 fill
                 unoptimized
@@ -789,28 +912,6 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
                 priority
               />
             </div>
-
-            {images.length > 1 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedImageIdx((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-                }}
-                className="absolute right-4 z-10 bg-white/10 hover:bg-white/20 text-white p-3 rounded-full backdrop-blur-sm transition-all cursor-pointer"
-                aria-label="Next image"
-              >
-                <svg
-                  className="w-6 h-6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            )}
           </div>
         </div>
       )}
