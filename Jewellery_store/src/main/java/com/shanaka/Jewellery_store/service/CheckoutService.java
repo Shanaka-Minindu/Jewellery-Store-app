@@ -198,8 +198,13 @@ public class CheckoutService {
                     ? itemReq.getVariantSize().trim()
                     : sizeVariant.getSize();
 
+            String resolvedItemCode = (itemReq.getItemCode() != null && !itemReq.getItemCode().isBlank())
+                    ? itemReq.getItemCode().trim()
+                    : blankToNull(sizeVariant.getItemCode());
+
             OrderItem orderItem = OrderItem.builder()
                     .product(product)
+                    .itemCode(resolvedItemCode)
                     .variantColor(resolvedColor)
                     .variantSize(blankToNull(resolvedSize))
                     .quantity(qty)

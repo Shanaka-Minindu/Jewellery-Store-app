@@ -1,10 +1,11 @@
-'use client';
+"use client";
 
-import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/useAuthStore';
+import React, { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/useAuthStore";
+import { AdminNavigationDrawer } from "@/components/ui/admin/AdminNavigationDrawer";
 
-const ALLOWED_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']); // Change to new Set(['ADMIN']) if strictly ADMIN only
+const ALLOWED_ROLES = new Set(["ADMIN", "SUPER_ADMIN"]); // Change to new Set(['ADMIN']) if strictly ADMIN only
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -16,7 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     if (!hasHydrated) return;
 
     if (!isAuthorized) {
-      router.replace('/');
+      router.replace("/");
     }
   }, [hasHydrated, isAuthorized, router]);
 
@@ -29,5 +30,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  return <div className="min-h-screen bg-white">{children}</div>;
+  return (
+    <div className="min-h-screen bg-white flex flex-col md:flex-row">
+      <AdminNavigationDrawer />
+      <main className="flex-1 min-w-0 bg-white">{children}</main>
+    </div>
+  );
 }

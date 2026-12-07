@@ -8,7 +8,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { checkoutService } from "@/services/checkoutService";
 import { productService } from "@/services/productService";
-import { RevalidatedCartItemDto, ExtendedCheckoutDisplayItem } from "@/types/checkout";
+import {
+  RevalidatedCartItemDto,
+  ExtendedCheckoutDisplayItem,
+  CheckoutOrderItemReqDto,
+} from "@/types/checkout";
 import { useCartStore } from "@/store/useCartStore";
 import { BillingAddressSection } from "./BillingAddressSection";
 import { OrderSummarySidebar } from "./OrderSummarySidebar";
@@ -158,35 +162,39 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       const msgExtra = Number(raw.priceBreakdown?.customMessageExtraPrice ?? 0);
 
       const salePrice =
-      fresh?.salePrice !== undefined && fresh?.salePrice !== null
-        ? Number(fresh.salePrice)
-        : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
-        ? Number(raw.priceBreakdown.salePrice)
-        : undefined;
+        fresh?.salePrice !== undefined && fresh?.salePrice !== null
+          ? Number(fresh.salePrice)
+          : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
+          ? Number(raw.priceBreakdown.salePrice)
+          : undefined;
 
-    const discountPercent =
-      fresh?.discount !== undefined && fresh?.discount !== null
-        ? Number(fresh.discount)
-        : raw.priceBreakdown?.discountPercent !== undefined &&
-          raw.priceBreakdown?.discountPercent !== null
-        ? Number(raw.priceBreakdown.discountPercent)
-        : undefined;
+      const discountPercent =
+        fresh?.discount !== undefined && fresh?.discount !== null
+          ? Number(fresh.discount)
+          : raw.priceBreakdown?.discountPercent !== undefined &&
+            raw.priceBreakdown?.discountPercent !== null
+          ? Number(raw.priceBreakdown.discountPercent)
+          : undefined;
 
-    const sellingPrice = Number(
-      fresh?.sellingPrice ??
-        raw.priceBreakdown?.sellingPrice ??
-        raw.basePrice ??
-        raw.price ??
-        0
-    );
-    // Compute discounted price whenever salePrice or discountPercent is set;
-      // otherwise use fresh.effectivePrice if available
+      const sellingPrice = Number(
+        fresh?.sellingPrice ??
+          raw.priceBreakdown?.sellingPrice ??
+          raw.basePrice ??
+          raw.price ??
+          0
+      );
+
       const discountedBasePrice =
         (salePrice && salePrice > 0) || (discountPercent && discountPercent > 0)
           ? computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent)
           : fresh && Number(fresh.effectivePrice) > 0
           ? Number(fresh.effectivePrice)
-          : computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent, raw.basePrice ?? raw.price);
+          : computeDiscountedBasePrice(
+              sellingPrice,
+              salePrice,
+              discountPercent,
+              raw.basePrice ?? raw.price
+            );
 
       const baseOriginalPrice =
         sellingPrice > discountedBasePrice
@@ -215,10 +223,12 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       const colorName = fresh?.colorName ?? raw.variantColor ?? raw.colorName ?? "";
       const sizeValue = fresh?.size ?? raw.size ?? raw.variantSize ?? "";
       const labelParts = [colorName, sizeValue ? `Size: ${sizeValue}` : ""].filter(Boolean);
+      const resolvedItemCode = (fresh?.itemCode ?? raw.itemCode ?? "").trim();
 
       return {
         productId: fresh?.productId ?? raw.productId ?? 0,
         variantId,
+        itemCode: resolvedItemCode || undefined,
         title: fresh?.productTitle ?? raw.title ?? raw.productTitle ?? "Jewellery Item",
         variantLabel: labelParts.join(" · "),
         size: sizeValue || undefined,
@@ -307,12 +317,14 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
     setIsSubmitting(true);
     try {
-      const mappedItems = await Promise.all(
+      const mappedItems: CheckoutOrderItemReqDto[] = await Promise.all(
         displayItems.map(async (item, idx) => {
           const rawColor =
             item.revalidated?.colorName ??
             item.variantLabel.split(" · ")[0] ??
             "Standard";
+
+          const itemCode = (item.revalidated?.itemCode ?? item.itemCode ?? "").trim();
 
           const pkg = (item.packageOption || {}) as Record<string, any>;
           const pkgName = pkg.packageName ?? pkg.optionName ?? pkg.title ?? pkg.name;
@@ -330,6 +342,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           return {
             productId: item.productId,
             variantId: item.variantId,
+            itemCode,
             variantColor: rawColor,
             variantSize: item.size,
             quantity: item.quantity,

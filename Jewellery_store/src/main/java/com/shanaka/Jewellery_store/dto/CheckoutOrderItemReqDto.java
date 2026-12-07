@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 public class CheckoutOrderItemReqDto {
     private Long productId;
     private Long variantId;
+    private String itemCode;
     private String variantColor;
     private String variantSize;
     private Integer quantity;

@@ -59,6 +59,12 @@ public class Order {
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 
+    @Column(name = "order_delivery_code", length = 100)
+    private String orderDeliveryCode;
+
+    @Column(name = "delivery_service", length = 100)
+    private String deliveryService;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 30)
     private OrderStatus orderStatus;

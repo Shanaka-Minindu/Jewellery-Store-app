@@ -35,6 +35,9 @@ public class OrderItem {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
+    @Column(name = "item_code", length = 100)
+    private String itemCode;
+
     // Final per-unit price (discounted product price + addons) locked at purchase time
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;

@@ -31,6 +31,7 @@ export interface BillingAddressReqDto {
 export interface CheckoutOrderItemReqDto {
   productId: number;
   variantId: number;
+  itemCode: string
   variantColor: string;
   variantSize?: string;
   quantity: number;
@@ -88,6 +89,7 @@ export interface ExtendedCheckoutDisplayItem {
   variantLabel: string;
   size?: string;
   quantity: number;
+  itemCode?: string;
   unitPrice: number;
   originalUnitPrice: number;
   sellingPrice: number;
