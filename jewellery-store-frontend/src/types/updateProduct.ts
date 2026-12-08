@@ -42,6 +42,7 @@ export interface UpdateProductReqDto {
   backMessageTitle?: string;
   uploadImageTitle?: string;
   additionalNotesTitle?: string;
+  aboutPackaging?: string | null;
   customMessagePrice?: number;
   categoryId: number;
   packageCategoryIds?: number[];

@@ -22,7 +22,34 @@ interface AuthState {
   setSession: (payload: AuthSessionPayload) => void;
   setTokens: (token: string, refreshToken?: string) => void;
   clearSession: () => void;
+  removePersistedAuth: () => void;
   setHasHydrated: (hydrated: boolean) => void;
+}
+
+function getJwtExpirationMs(jwt: string | null): number | null {
+  if (!jwt) return null;
+  try {
+    const parts = jwt.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const parsed = JSON.parse(jsonPayload) as { exp?: number };
+    return typeof parsed.exp === 'number' ? parsed.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isJwtExpired(jwt: string | null, skewMs = 0): boolean {
+  if (!jwt) return true;
+  const expMs = getJwtExpirationMs(jwt);
+  if (!expMs) return true;
+  return Date.now() >= expMs - skewMs;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -56,6 +83,19 @@ export const useAuthStore = create<AuthState>()(
           role: null,
         }),
 
+      removePersistedAuth: () => {
+        set({
+          token: null,
+          refreshToken: null,
+          email: null,
+          role: null,
+        });
+        if (typeof window !== 'undefined') {
+          useAuthStore.persist.clearStorage();
+          localStorage.removeItem('jewellery-auth-storage');
+        }
+      },
+
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
     }),
     {
@@ -68,7 +108,16 @@ export const useAuthStore = create<AuthState>()(
         role: state.role,
       }),
       onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
+        if (!state) return;
+
+        const refreshExpired = state.refreshToken ? isJwtExpired(state.refreshToken, 0) : false;
+        const accessExpired = state.token ? isJwtExpired(state.token, 0) : false;
+
+        if (refreshExpired || (accessExpired && !state.refreshToken)) {
+          state.removePersistedAuth();
+        }
+
+        state.setHasHydrated(true);
       },
     }
   )

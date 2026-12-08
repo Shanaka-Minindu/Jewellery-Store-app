@@ -16,6 +16,9 @@ public class UserOrderHistoryDto {
     private Long orderId;
     private OrderStatus orderStatus;
     private PaymentStatus paymentStatus;
+    private String discountCode;
+    private BigDecimal originalSubtotal;
+    private BigDecimal discountAmount;
     private BigDecimal deliveryFee;
     private BigDecimal totalAmount;
     private LocalDateTime createdAt;

@@ -347,32 +347,99 @@ export const UserProfile: React.FC = () => {
         </div>
 
         {deliveryInfo ? (
-          <div className="text-xs sm:text-sm text-gray-800 space-y-1">
-            <p className="font-semibold text-gray-900">
-              {deliveryInfo.firstName} {deliveryInfo.lastName} · {deliveryInfo.phone}
-            </p>
-            <p>{deliveryInfo.address}</p>
-            {deliveryInfo.addressLine2 && <p>{deliveryInfo.addressLine2}</p>}
-            <p>
-              {deliveryInfo.city}
-              {deliveryInfo.postalCode ? ` ${deliveryInfo.postalCode}` : ""}
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-xs sm:text-sm text-gray-600">
-              No delivery address saved yet.
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsAddressModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gray-900 hover:bg-black rounded-lg transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Delivery Address
-            </button>
-          </div>
-        )}
+  <div className="relative overflow-hidden rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/70 p-4 sm:p-6 shadow-sm">
+    <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-indigo-100">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600/10 px-3 py-1 text-xs font-semibold text-indigo-700">
+        <span className="w-2 h-2 rounded-full bg-indigo-600" />
+        Saved Shipping Address
+      </span>
+      <button
+        type="button"
+        onClick={() => setIsAddressModalOpen(true)}
+        className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline underline-offset-4 cursor-pointer"
+      >
+        Edit Address
+      </button>
+    </div>
+
+    <dl className="grid grid-cols-1 sm:grid-cols-12 gap-x-4 gap-y-3 text-xs sm:text-sm">
+      <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-indigo-600/80">
+        Recipient
+      </dt>
+      <dd className="sm:col-span-8 font-bold text-gray-900">
+        {[deliveryInfo.firstName, deliveryInfo.lastName].filter(Boolean).join(" ") || "—"}
+      </dd>
+
+      <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-purple-600/80">
+        Phone
+      </dt>
+      <dd className="sm:col-span-8">
+        <span className="inline-flex items-center rounded-md bg-purple-100/80 px-2.5 py-0.5 text-xs font-semibold text-purple-800">
+          {deliveryInfo.phone || "—"}
+        </span>
+      </dd>
+
+      <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-sky-600/80">
+        Address
+      </dt>
+      <dd className="sm:col-span-8 font-medium text-gray-800 leading-relaxed">
+        {deliveryInfo.address || "—"}
+      </dd>
+
+      {deliveryInfo.addressLine2 && (
+        <>
+          <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-sky-600/80">
+            Apartment / Suite
+          </dt>
+          <dd className="sm:col-span-8 text-gray-700 leading-relaxed">
+            {deliveryInfo.addressLine2}
+          </dd>
+        </>
+      )}
+
+      <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-600/80">
+        City
+      </dt>
+      <dd className="sm:col-span-8">
+        <span className="inline-flex items-center rounded-md bg-emerald-100/80 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+          {deliveryInfo.city || "—"}
+        </span>
+      </dd>
+
+      {deliveryInfo.postalCode && (
+        <>
+          <dt className="sm:col-span-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-amber-600/80">
+            Postal Code
+          </dt>
+          <dd className="sm:col-span-8">
+            <span className="inline-flex items-center rounded-md bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              {deliveryInfo.postalCode}
+            </span>
+          </dd>
+        </>
+      )}
+    </dl>
+  </div>
+) : (
+  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5 rounded-2xl border border-dashed border-indigo-300 bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-pink-50/60 p-4 sm:p-5">
+    <div className="space-y-0.5">
+      <p className="text-xs sm:text-sm font-semibold text-indigo-950">
+        No delivery address saved yet
+      </p>
+      <p className="text-xs text-indigo-700/80">
+        Add your default shipping details for faster checkout next time.
+      </p>
+    </div>
+    <button
+      type="button"
+      onClick={() => setIsAddressModalOpen(true)}
+      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 rounded-xl shadow-sm transition-all cursor-pointer shrink-0"
+    >
+      <Plus className="w-3.5 h-3.5" />
+      Add Delivery Address
+    </button>
+  </div>
+)}
       </section>
 
       {/* 4: Order History Section */}
@@ -382,70 +449,217 @@ export const UserProfile: React.FC = () => {
         </h2>
 
         {orders.length === 0 ? (
-          <p className="text-sm text-gray-500 py-4">You have no orders yet.</p>
-        ) : (
-          <div className="space-y-6">
-            {orders.map((order) => (
-              <div
-                key={order.orderId}
-                className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 space-y-4"
+  <div className="rounded-2xl border border-dashed border-purple-200 bg-gradient-to-br from-purple-50/60 to-indigo-50/60 p-8 text-center">
+    <p className="text-sm font-semibold text-gray-800">No orders placed yet</p>
+    <p className="text-xs text-gray-500 mt-1">
+      Your completed and pending jewellery orders will appear here.
+    </p>
+  </div>
+) : (
+  <div className="space-y-5">
+    {orders.map((order) => {
+      const computedItemsSubtotal =
+        order.originalSubtotal !== undefined && order.originalSubtotal !== null
+          ? Number(order.originalSubtotal)
+          : order.items.reduce(
+              (sum, it) => sum + Number(it.unitPrice || 0) * Number(it.quantity || 0),
+              0
+            );
+
+      const deliveryFee = Number(order.deliveryFee || 0);
+      const fullTotalWithoutDiscount = computedItemsSubtotal + deliveryFee;
+      const finalPaidTotal = Number(order.totalAmount || 0);
+      const discountSaved =
+        order.discountAmount !== undefined && order.discountAmount !== null
+          ? Number(order.discountAmount)
+          : Math.max(0, fullTotalWithoutDiscount - finalPaidTotal);
+
+      const hasDiscount = discountSaved > 0 || Boolean(order.discountCode);
+
+      const orderStatusBadge =
+        order.orderStatus === "DELIVERED"
+          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+          : order.orderStatus === "PACKED"
+          ? "bg-sky-100 text-sky-800 border-sky-200"
+          : order.orderStatus === "NEW"
+          ? "bg-indigo-100 text-indigo-800 border-indigo-200"
+          : order.orderStatus === "CANCELLED"
+          ? "bg-rose-100 text-rose-800 border-rose-200"
+          : "bg-amber-100 text-amber-800 border-amber-200";
+
+      const paymentStatusBadge =
+        order.paymentStatus === "PAID"
+          ? "bg-emerald-500/15 text-emerald-700 border-emerald-300"
+          : order.paymentStatus === "FAILED"
+          ? "bg-rose-500/15 text-rose-700 border-rose-300"
+          : "bg-amber-500/15 text-amber-700 border-amber-300";
+
+      const formatLkr = (val: number) =>
+        `Rs ${Number(val || 0).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
+
+      return (
+        <div
+          key={order.orderId}
+          className="overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm hover:shadow-md transition-shadow"
+        >
+          {/* Colorful Order Header Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-50 via-purple-50/80 to-pink-50/70 px-4 sm:px-6 py-3.5 border-b border-indigo-100">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white shadow-xs">
+                Order #{order.orderId}
+              </span>
+              <span className="text-xs font-medium text-gray-600">
+                {new Date(order.createdAt).toLocaleDateString("en-GB", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide ${orderStatusBadge}`}
               >
-                {/* Order Header: Order ID, Order Status, Payment Status */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100 text-xs sm:text-sm">
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                    <span className="font-bold text-gray-900">
-                      Order #{order.orderId}
-                    </span>
-                    <span className="text-gray-700">
-                      Order Status:{" "}
-                      <strong className="font-semibold text-gray-900">
-                        {order.orderStatus}
-                      </strong>
-                    </span>
-                    <span className="text-gray-700">
-                      Payment Status:{" "}
-                      <strong className="font-semibold text-gray-900">
-                        {order.paymentStatus}
-                      </strong>
-                    </span>
-                  </div>
+                {order.orderStatus}
+              </span>
+              <span
+                className={`rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase tracking-wide ${paymentStatusBadge}`}
+              >
+                Payment: {order.paymentStatus}
+              </span>
+            </div>
+          </div>
 
-                  <span className="text-xs sm:text-sm font-bold text-gray-900">
-                    Total: {formatRs(order.totalAmount)}
-                  </span>
-                </div>
-
-                {/* Order Items using CartItemDetailedDisplay */}
-                <div className="space-y-3">
-                  {order.items.map((orderItem) => {
-                    const displayItem = mapOrderItemToDisplay(orderItem);
-                    const targetUrl = orderItem.productId
-                      ? `/products/${orderItem.productId}`
-                      : null;
-
-                    return (
-                      <div
-                        key={orderItem.id}
-                        onClick={() => {
-                          if (targetUrl) {
-                            router.push(targetUrl);
-                          }
-                        }}
-                        className={
-                          targetUrl
-                            ? "cursor-pointer rounded-2xl transition-opacity hover:opacity-95"
-                            : undefined
+          {/* Order Items */}
+          <div className="p-4 sm:p-6 space-y-4">
+            {order.items.map((item) => (
+              <CartItemDetailedDisplay
+                key={item.id}
+                item={{
+                  productId: item.productId ?? 0,
+                  variantId: item.id,
+                  title: item.title,
+                  variantLabel: [
+                    item.variantColor,
+                    item.variantSize ? `Size: ${item.variantSize}` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  size: item.variantSize ?? undefined,
+                  quantity: item.quantity,
+                  unitPrice: Number(item.unitPrice || 0),
+                  originalUnitPrice:
+                    Number(item.sellingPrice || 0) +
+                    Number(item.packageExtraPrice || 0) +
+                    Number(item.customMessageExtraPrice || 0),
+                  sellingPrice: Number(item.sellingPrice || 0),
+                  discountedBasePrice: Number(item.discountedBasePrice || 0),
+                  discountPercent: item.discountPercent,
+                  packageExtraPrice: Number(item.packageExtraPrice || 0),
+                  customMessageExtraPrice: Number(item.customMessageExtraPrice || 0),
+                  lineTotal: Number(item.unitPrice || 0) * Number(item.quantity || 0),
+                  imageUrl: item.imageUrl ?? undefined,
+                  available: true,
+                  packageOption: item.packageName
+                    ? {
+                        packageOptionId: item.packageOptionId ?? 0,
+                        packageCategoryTitle: item.packageCategoryTitle ?? "",
+                        packageName: item.packageName,
+                        packageImage: item.packageImage ?? "",
+                        packagePrice: Number(item.packageExtraPrice || 0),
+                      }
+                    : undefined,
+                  customizations:
+                    item.frontMessage ||
+                    item.backMessage ||
+                    item.additionalNotes ||
+                    item.uploadedImageUrl
+                      ? {
+                          frontMessage: item.frontMessage ?? undefined,
+                          backMessage: item.backMessage ?? undefined,
+                          additionalNotes: item.additionalNotes ?? undefined,
+                          uploadedImageBase64: item.uploadedImageUrl ?? undefined,
                         }
-                      >
-                        <CartItemDetailedDisplay item={displayItem} />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                      : undefined,
+                }}
+              />
             ))}
           </div>
-        )}
+
+          {/* Colorful Price Breakdown Footer */}
+          <div className="bg-gradient-to-br from-slate-50 via-indigo-50/40 to-emerald-50/40 px-4 sm:px-6 py-4 border-t border-indigo-100">
+            <div className="max-w-md ml-auto space-y-2 text-xs sm:text-sm">
+              <div className="flex items-center justify-between text-gray-600">
+                <span>Items Subtotal</span>
+                <span className="font-semibold text-gray-900">
+                  {formatLkr(computedItemsSubtotal)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-gray-600">
+                <span>Delivery Fee</span>
+                {deliveryFee === 0 ? (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                    FREE
+                  </span>
+                ) : (
+                  <span className="font-semibold text-gray-900">
+                    {formatLkr(deliveryFee)}
+                  </span>
+                )}
+              </div>
+
+              {/* Full Total Without Discount */}
+              <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-gray-200">
+                <span className="font-medium text-gray-700">
+                  Full Total (Before Discount)
+                </span>
+                <span
+                  className={
+                    hasDiscount
+                      ? "font-semibold text-gray-400 line-through"
+                      : "font-semibold text-gray-900"
+                  }
+                >
+                  {formatLkr(fullTotalWithoutDiscount)}
+                </span>
+              </div>
+
+              {/* Discount Added */}
+              <div className="flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-200/80 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-emerald-800">Discount Added</span>
+                  {order.discountCode && (
+                    <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase">
+                      {order.discountCode}
+                    </span>
+                  )}
+                </div>
+                <span className="font-bold text-emerald-700">
+                  {discountSaved > 0 ? `- ${formatLkr(discountSaved)}` : "Rs 0.00"}
+                </span>
+              </div>
+
+              {/* Final Discounted Total */}
+              <div className="flex items-center justify-between rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3.5 py-2.5 text-white shadow-xs">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wide">
+                  Total Paid (Discounted)
+                </span>
+                <span className="text-sm sm:text-base font-extrabold">
+                  {formatLkr(finalPaidTotal)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    })}
+  </div>
+)}
       </section>
 
       {/* Delivery Address Popup Box */}

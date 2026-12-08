@@ -52,6 +52,7 @@ public class ProductService {
                 .productFor(dto.getProductFor())
                 .isNewArrival(dto.isNewArrival())
                 .hidePrice(dto.isHidePrice())
+                .aboutPackaging(dto.getAboutPackaging())
                 .isHidden(dto.isHidden())
                 .frontMessageTitle(dto.getFrontMessageTitle())
                 .allowFrontMessage(dto.isAllowFrontMessage())
@@ -219,6 +220,7 @@ public class ProductService {
                 .videoUrl(product.getVideoUrl())
                 .productFor(product.getProductFor())
                 .isNewArrival(product.isNewArrival())
+                .aboutPackaging(product.getAboutPackaging())
                 .hidePrice(product.isHidePrice())
                 .isHidden(product.isHidden())
                 .frontMessageTitle(product.getFrontMessageTitle())
@@ -263,6 +265,7 @@ public class ProductService {
         product.setNewArrival(request.isNewArrival());
         product.setHidePrice(request.isHidePrice());
         product.setHidden(request.isHidden());
+        product.setAboutPackaging(request.getAboutPackaging());
         product.setFrontMessageTitle(request.getFrontMessageTitle());
         product.setAllowFrontMessage(request.isAllowFrontMessage());
         product.setBackMessageTitle(request.getBackMessageTitle());
@@ -433,14 +436,14 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<AllProductResDto> getRandom10Products(Gender gender, Long categoryId) {
+    public List<AllProductResDto> getRandom10Products(Gender gender, Long categoryId, Long excludeProductId) {
         if (gender == null) {
             throw new IllegalArgumentException("Gender is required");
         }
 
         List<Product> products = (categoryId != null)
-                ? productRepo.findRandom10ByGenderAndCategoryId(gender.name(), categoryId)
-                : productRepo.findRandom10ByGender(gender.name());
+                ? productRepo.findRandom10ByGenderAndCategoryId(gender.name(), categoryId, excludeProductId)
+                : productRepo.findRandom10ByGender(gender.name(), excludeProductId);
 
         return products.stream()
                 .map(this::mapToAllProductResDto)

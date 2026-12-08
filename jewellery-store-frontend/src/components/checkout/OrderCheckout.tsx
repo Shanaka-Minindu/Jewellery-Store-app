@@ -27,6 +27,7 @@ interface DiscountValidationResponse {
 
 interface OrderCheckoutProps {
   isAuthenticated?: boolean;
+  userEmail?: string;
   onValidateDiscount?: (code: string) => Promise<DiscountValidationResponse>;
 }
 
@@ -66,6 +67,7 @@ function dataUrlToFile(dataUrl: string, filename: string): File {
 
 export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   isAuthenticated = false,
+  userEmail,
   onValidateDiscount,
 }) => {
   const router = useRouter();
@@ -79,7 +81,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   const [appliedDiscountCode, setAppliedDiscountCode] = useState<string | undefined>(undefined);
   const [discountPercentage, setDiscountPercentage] = useState(0);
   const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
-
+  const MAX_CUSTOM_IMAGE_BYTES = 3 * 1024 * 1024; // 3MB
   const {
     register,
     handleSubmit,
@@ -147,6 +149,35 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
     runRevalidation();
   }, [rawCartItems]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    if (userEmail) {
+      setValue("email", userEmail, { shouldValidate: true });
+    }
+
+    let active = true;
+    checkoutService
+      .getSavedDeliveryInfo()
+      .then((info) => {
+        if (!active || !info) return;
+        if (info.firstName) setValue("firstName", info.firstName);
+        if (info.lastName) setValue("lastName", info.lastName);
+        if (info.address) setValue("address", info.address);
+        if (info.addressLine2) setValue("addressLine2", info.addressLine2);
+        if (info.city) setValue("city", info.city);
+        if (info.postalCode) setValue("postalCode", info.postalCode);
+        if (info.phone) setValue("phone", info.phone);
+      })
+      .catch(() => {
+        // Ignore if user has no saved delivery info yet
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, userEmail, setValue]);
 
   const displayItems: ExtendedCheckoutDisplayItem[] = useMemo(() => {
     const cartList = Array.isArray(rawCartItems) ? rawCartItems : [];
@@ -275,19 +306,23 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
 
   const handleApplyDiscount = async () => {
     if (!onValidateDiscount) {
-      throw new Error("Discount service not connected");
+      throw new Error("Invalid or expired discount code");
     }
     setIsApplyingDiscount(true);
     try {
       const res = await onValidateDiscount(discountCodeInput.trim());
-      if (!res.valid) {
+      if (!res?.valid || Number(res.percentage) <= 0) {
         setDiscountPercentage(0);
         setAppliedDiscountCode(undefined);
-        throw new Error("This discount code is expired or invalid");
+        throw new Error("Invalid or expired discount code");
       }
-      setDiscountPercentage(res.percentage);
+      setDiscountPercentage(Number(res.percentage));
       setAppliedDiscountCode(discountCodeInput.trim());
       toast.success(`Discount of ${res.percentage}% applied`);
+    } catch {
+      setDiscountPercentage(0);
+      setAppliedDiscountCode(undefined);
+      throw new Error("Invalid or expired discount code");
     } finally {
       setIsApplyingDiscount(false);
     }
@@ -336,7 +371,12 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
               item.customizations.uploadedImageBase64,
               item.customizations.uploadedImageName || `custom-order-${item.variantId}-${idx}.png`
             );
-            uploadedImageUrl = await productService.uploadFileToS3(file);
+          
+            if (file.size > MAX_CUSTOM_IMAGE_BYTES) {
+              throw new Error(`Custom image for "${item.title}" exceeds the 3MB size limit.`);
+            }
+          
+            uploadedImageUrl = await productService.uploadCustomizationImageToS3(file);
           }
 
           return {
@@ -417,26 +457,32 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         onSubmit={handleSubmit(onSubmit)}
         className="lg:col-span-7 px-4 sm:px-10 py-8 space-y-7"
       >
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-gray-900">Contact</h2>
-            {!isAuthenticated && (
+        {!isAuthenticated ? (
+          <section className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-gray-900">Contact</h2>
               <Link
-                href="/account/login?redirect=/checkout"
+                href="/sign-in?redirect=/store/check-out"
                 className="text-sm underline text-gray-800 hover:text-black"
               >
                 Sign in
               </Link>
-            )}
-          </div>
-          <input
-            {...register("email")}
-            type="email"
-            placeholder="Email (optional for guest checkout)"
-            className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
-          />
-          {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
-        </section>
+            </div>
+            <input
+              {...register("email")}
+              type="email"
+              placeholder="Email (optional for guest checkout)"
+              className="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-lg outline-none focus:border-black"
+            />
+            {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
+          </section>
+        ) : (
+          userEmail && (
+            <div className="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-700">
+              Signed in as <span className="font-medium text-gray-900">{userEmail}</span>
+            </div>
+          )
+        )}
 
         <section className="space-y-3">
           <h2 className="text-base font-semibold text-gray-900">Delivery</h2>

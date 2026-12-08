@@ -62,6 +62,9 @@ public class Order {
     @Column(name = "order_delivery_code", length = 100)
     private String orderDeliveryCode;
 
+    @Column(name = "discount_code", nullable = true, length = 50)
+    private String discountCode;
+
     @Column(name = "delivery_service", length = 100)
     private String deliveryService;
 

@@ -58,15 +58,18 @@ export const CartDrawer = () => {
           <DrawerTitle className="text-base font-bold tracking-wider uppercase text-gray-900">
             Your Cart ({totalItemsCount})
           </DrawerTitle>
-          <DrawerClose>
-            <Button
-              type="button"
-              variant="ghost"
-              size="lg"
-              className="h-10 w-10 rounded-full"
-            >
-              <X className="h-6 w-6" />
-            </Button>
+          <DrawerClose
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                aria-label="Close Cart"
+                className="h-10 w-10 rounded-full"
+              />
+            }
+          >
+            <X className="h-6 w-6" />
           </DrawerClose>
         </DrawerHeader>
 
@@ -79,6 +82,8 @@ export const CartDrawer = () => {
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 py-6 pr-1">
             {items.map((item) => {
               const pkg = item.packageOption;
+              const pkgPrice = Number(pkg?.packagePrice ?? 0);
+              const pkgLabel = pkg?.optionName ?? (pkg as { packageName?: string } | undefined)?.packageName;
               const itemKey = `${item.variantId}-${pkg?.packageOptionId ?? 'default'}`;
 
               return (
@@ -112,12 +117,12 @@ export const CartDrawer = () => {
                     </button>
                     <p className="text-xs text-gray-500">Color: {item.colorName}</p>
                     {item.size && <p className="text-xs text-gray-500">Size: {item.size}</p>}
-                    {pkg && (
+                    {pkg && pkgLabel && (
                       <p className="text-xs text-gray-600">
                         Package:{' '}
-                        <span className="font-medium text-gray-800">{pkg.packageName}</span>{' '}
+                        <span className="font-medium text-gray-800">{pkgLabel}</span>{' '}
                         <span className="text-gray-500">
-                          ({pkg.packagePrice > 0 ? `+Rs ${pkg.packagePrice.toLocaleString('en-US')}` : 'Free'})
+                          ({pkgPrice > 0 ? `+Rs ${pkgPrice.toLocaleString('en-US')}` : 'Free'})
                         </span>
                       </p>
                     )}

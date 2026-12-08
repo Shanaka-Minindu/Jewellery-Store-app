@@ -6,6 +6,8 @@ import { Toaster } from "sonner";
 import { CartDrawer } from "@/components/CartDrawer";
 import { Header } from "@/components/Header";
 import { NavDrawer } from "@/components/NavDrawer";
+import { Footer } from "@/components/Footer";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -28,10 +30,15 @@ export default function RootLayout({
         
         {/* Wrap Header in Suspense to satisfy client-side hooks like usePathname during prerender */}
         <Suspense fallback={<div className="h-20 bg-transparent" />}>
+        <ScrollToTop />
           <Header />
-        </Suspense>
+        
+        
 
         {children}
+        <Footer/>
+        </Suspense>
+        
       </body>
     </html>
   );

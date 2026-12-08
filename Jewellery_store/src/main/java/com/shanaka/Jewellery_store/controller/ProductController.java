@@ -75,7 +75,7 @@ public class ProductController {
     @PutMapping("/admin/products/{productId}")
     public ResponseEntity<DetailedProductView> updateProduct(
             @PathVariable Long productId,
-            @RequestBody UpdateProductRequest request) {
+            @RequestBody @Valid UpdateProductRequest request) {
         DetailedProductView updated = productService.updateProduct(productId, request);
         return new ResponseEntity<>(updated, HttpStatus.OK);
     }
@@ -90,9 +90,9 @@ public class ProductController {
     @GetMapping("/products/random")
     public ResponseEntity<List<AllProductResDto>> getRandom10Products(
             @RequestParam Gender gender,
-            @RequestParam(required = false) Long categoryId) {
-        System.out.println(gender);
-        return ResponseEntity.ok(productService.getRandom10Products(gender, categoryId));
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long excludeProductId) {
+        return ResponseEntity.ok(productService.getRandom10Products(gender, categoryId, excludeProductId));
     }
 
 }

@@ -57,6 +57,9 @@ public class Product {
     @Column(nullable = false, name = "allow_front_message")
     private boolean allowFrontMessage = false;
 
+    @Column(columnDefinition = "TEXT", name = "about_packaging")
+    private String aboutPackaging;
+
     @Column( length = 150, name = "back_message_title")
     private String backMessageTitle;
 

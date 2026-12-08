@@ -9,26 +9,32 @@ interface SearchParams {
   category?: string;
 }
 
-export default async function StorePage({
+async function StoreContent({
   params,
   searchParams,
 }: {
   params: Promise<Params>;
   searchParams: Promise<SearchParams>;
 }) {
-  const resolvedParams = await params;
-  const resolvedSearch = await searchParams;
+  const [{ gender }, resolvedSearch] = await Promise.all([params, searchParams]);
+  const parsedCategory = resolvedSearch?.category ? Number(resolvedSearch.category) : undefined;
+  const categoryId =
+    parsedCategory !== undefined && Number.isFinite(parsedCategory) ? parsedCategory : undefined;
 
-  const gender = resolvedParams.gender;
-  const categoryId = resolvedSearch?.category ? Number(resolvedSearch.category) : undefined;
-console.log(gender + "  "+categoryId)
+  return <ProductsView gender={gender} initialCategoryId={categoryId} />;
+}
+
+export default function StorePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<Params>;
+  searchParams: Promise<SearchParams>;
+}) {
   return (
     <main className="min-h-screen bg-white pb-16">
       <Suspense fallback={<div className="py-20 text-center">Loading store...</div>}>
-        <ProductsView
-          gender={gender}
-          initialCategoryId={categoryId}
-        />
+        <StoreContent params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );

@@ -26,6 +26,7 @@ import {
   Truck,
   Upload,
   Sparkles,
+  Package,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminProductDeleteAndEdit } from "@/components/ui/admin/adminProductDeleteAndEdit";
@@ -35,6 +36,7 @@ import {
   PackageOptionSelector,
 } from "@/components/product/PackageOptionSelector";
 import { useAuthStore } from "@/store/useAuthStore";
+import { ProductItemSection } from "./home/ProductItemSection";
 
 interface ProductViewContentProps {
   params: Promise<{ productId: string }>;
@@ -79,9 +81,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   );
   const [selectedSizeVariant, setSelectedSizeVariant] = useState<ProductSizeVariant | null>(null);
   const [selectedPackageKey, setSelectedPackageKey] = useState<string>("default");
-  const [orderedColorVariants, setOrderedColorVariants] = useState<ProductColorVariant[]>([]);
   const [selectedMediaIdx, setSelectedMediaIdx] = useState<number>(0);
-  const [showAllMedia, setShowAllMedia] = useState<boolean>(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState<boolean>(false);
   const [isPersonalizeOpen, setIsPersonalizeOpen] = useState<boolean>(false);
   const [isDescOpen, setIsDescOpen] = useState<boolean>(true);
@@ -114,8 +114,6 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         setProduct(data);
 
         const variantsList = data.variants || [];
-        setOrderedColorVariants(variantsList);
-
         const queryColorId = Number(searchParams.get("colorVariantId"));
         const querySizeId = Number(searchParams.get("sizeVariantId"));
         const queryPackageOptionId = Number(searchParams.get("packageOptionId"));
@@ -174,14 +172,19 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     [packageOptions, selectedPackageKey]
   );
 
-  // Build gallery media: all variant images (with selected color's images prioritized at the top) + 9:16 video
+  // Show all images every time: selected color's images first, then remaining colors, then video
   const galleryMedia: GalleryMediaItem[] = useMemo(() => {
     if (!product) return [];
 
-    const sourceVariants =
-      orderedColorVariants.length > 0 ? orderedColorVariants : product.variants || [];
+    const variants = product.variants || [];
+    const prioritizedVariants = selectedColorVariant
+      ? [
+          selectedColorVariant,
+          ...variants.filter((cv) => cv.id !== selectedColorVariant.id),
+        ]
+      : variants;
 
-    const imageItems: GalleryMediaItem[] = sourceVariants.flatMap((cv) =>
+    const imageItems: GalleryMediaItem[] = prioritizedVariants.flatMap((cv) =>
       (cv.images || []).map((img, i) => ({
         kind: "image" as const,
         id: img.id ?? `${cv.id}-${i}`,
@@ -201,7 +204,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     }
 
     return items;
-  }, [product, orderedColorVariants]);
+  }, [product, selectedColorVariant]);
 
   if (!product || !selectedColorVariant) {
     return (
@@ -234,6 +237,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const allowBack = Boolean(product.allowBackMessage);
   const allowNotes = Boolean(product.allowAdditionalNotes);
   const allowImgUpload = Boolean(product.allowImageUpload);
+  const hasPersonalizeOptions = allowFront || allowBack || allowNotes || allowImgUpload;
+  const aboutPackagingText = product.aboutPackaging?.trim() || "";
 
   const hasEnteredMessage =
     (allowFront && frontMessage.trim().length > 0) ||
@@ -273,33 +278,43 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     (galleryMedia.find((m) => m.kind === "image") as { url: string } | undefined)?.url ||
     "/placeholder.png";
 
-  const activeMediaItem = galleryMedia[selectedMediaIdx] || null;
-  const thumbnailMedia = galleryMedia.slice(1);
-  const visibleThumbnails = showAllMedia ? thumbnailMedia : thumbnailMedia.slice(0, 4);
+  const safeActiveIdx =
+    galleryMedia.length > 0 ? Math.min(selectedMediaIdx, galleryMedia.length - 1) : 0;
+  const activeMediaItem = galleryMedia[safeActiveIdx] || null;
+
+  // Exclude currently selected media item from the thumbnail grid
+  const thumbnailMedia = galleryMedia
+    .map((media, actualIdx) => ({ media, actualIdx }))
+    .filter(({ actualIdx }) => actualIdx !== safeActiveIdx);
+
   const availableSizes: ProductSizeVariant[] = selectedColorVariant.sizeVariants || [];
+
   const handleSelectColor = (colorVariant: ProductColorVariant) => {
     setSelectedColorVariant(colorVariant);
-
-    // Move selected color variant's images to the top while keeping remaining variants
-    setOrderedColorVariants((prev) => {
-      const base = prev.length > 0 ? prev : product.variants || [];
-      const rest = base.filter((cv) => cv.id !== colorVariant.id);
-      return [colorVariant, ...rest];
-    });
-
     const defaultSize =
       colorVariant.sizeVariants?.find((s) => s.isPrimary) ||
       pickCheapestSize(colorVariant.sizeVariants || []) ||
       null;
     setSelectedSizeVariant(defaultSize);
     setSelectedMediaIdx(0);
-    setShowAllMedia(false);
     setQuantity(1);
   };
 
   const handleSelectSize = (sizeVariant: ProductSizeVariant) => {
     setSelectedSizeVariant(sizeVariant);
     setQuantity(1);
+  };
+
+  const handlePrevMedia = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (galleryMedia.length === 0) return;
+    setSelectedMediaIdx((prev) => (prev > 0 ? prev - 1 : galleryMedia.length - 1));
+  };
+
+  const handleNextMedia = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (galleryMedia.length === 0) return;
+    setSelectedMediaIdx((prev) => (prev < galleryMedia.length - 1 ? prev + 1 : 0));
   };
 
   const handleCustomImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -439,482 +454,539 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-2 gap-12">
-      {isAuthorized && (
-        <AdminProductDeleteAndEdit productDetails={product} onProductDeleted={deletePro} />
-      )}
+    <div>
+      <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 lg:grid-cols-2 gap-12 relative">
+        {isAuthorized && (
+          <AdminProductDeleteAndEdit
+            productDetails={product}
+            onProductDeleted={deletePro}
+          />
+        )}
 
-      {/* Left Column: Full-Size First Image + Variant Images & 9:16 Video */}
-      <div className="space-y-4 w-full">
-        <div
-          onClick={() => activeMediaItem?.kind === "image" && setIsLightboxOpen(true)}
-          className="relative w-full h-[720px] bg-gray-100 rounded-2xl overflow-hidden group shadow-sm flex items-center justify-center"
-        >
-          {activeMediaItem?.kind === "video" ? (
-            <div className="w-full h-full flex items-center justify-center bg-black py-4">
+        {/* Left Column: Main Gallery Box + All Remaining Images & Muted Autoplay Video */}
+        <div className="space-y-4 w-full">
+          <div
+            onClick={() => activeMediaItem && setIsLightboxOpen(true)}
+            className="relative w-full h-[720px] bg-gray-100 rounded-2xl overflow-hidden group shadow-sm flex items-center justify-center cursor-pointer"
+          >
+            {activeMediaItem?.kind === "video" ? (
               <video
+                key={activeMediaItem.url}
                 src={activeMediaItem.url}
-                controls
+                autoPlay
+                muted
+                loop
                 playsInline
                 preload="metadata"
-                className="h-full aspect-[9/16] max-w-full object-cover rounded-xl shadow-md"
+                className="w-full h-full object-cover"
               />
-            </div>
-          ) : (
-            <>
+            ) : (
               <Image
                 src={activeMediaItem?.url || primaryDisplayImage}
-                alt={product.title}
+                alt={activeMediaItem?.alt || product.title}
                 fill
                 unoptimized
-                className="object-cover transition-transform duration-300 group-hover:scale-105 cursor-pointer"
+                priority
+                loading="eager"
+                decoding="async"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
               />
-              {galleryMedia.length > 0 && (
-                <div className="absolute top-4 right-4 bg-black/50 text-white p-2 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Maximize2 className="w-5 h-5" />
-                </div>
-              )}
-            </>
-          )}
-        </div>
+            )}
 
-        {/* Remaining Images & 9:16 Video Grid */}
-        {thumbnailMedia.length > 0 && (
-          <div className="grid grid-cols-2 gap-4 items-start">
-            {visibleThumbnails.map((media, idx) => {
-              const actualIdx = idx + 1;
-              const isSelected = selectedMediaIdx === actualIdx;
+            {galleryMedia.length > 0 && (
+              <div className="absolute top-4 right-4 bg-black/55 text-white p-2 rounded-xl opacity-80 group-hover:opacity-100 transition-opacity z-10">
+                <Maximize2 className="w-5 h-5" />
+              </div>
+            )}
+          </div>
 
-              if (media.kind === "video") {
+          {/* All Remaining Images & Muted Autoplay Video (Active item excluded) */}
+          {thumbnailMedia.length > 0 && (
+            <div className="grid grid-cols-2 gap-4 items-stretch">
+              {thumbnailMedia.map(({ media, actualIdx }) => {
+                if (media.kind === "video") {
+                  return (
+                    <div
+                      key={media.id}
+                      onClick={() => setSelectedMediaIdx(actualIdx)}
+                      className="relative w-full h-[280px] rounded-xl overflow-hidden bg-black cursor-pointer border-2 border-transparent hover:border-black transition-all"
+                    >
+                      <video
+                        src={media.url}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={media.id}
                     onClick={() => setSelectedMediaIdx(actualIdx)}
-                    className={`relative w-full aspect-[9/16] rounded-xl overflow-hidden bg-black cursor-pointer border-2 transition-all ${
-                      isSelected
-                        ? "border-black ring-2 ring-black"
-                        : "border-transparent opacity-90 hover:opacity-100"
-                    }`}
+                    className="relative h-[280px] rounded-xl overflow-hidden bg-gray-100 cursor-pointer border-2 border-transparent hover:border-black transition-all"
                   >
-                    <video
+                    <Image
                       src={media.url}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="w-full h-full object-cover"
+                      alt={media.alt}
+                      fill
+                      unoptimized
+                      loading="lazy"
+                      decoding="async"
+                      className="object-cover"
                     />
                   </div>
                 );
-              }
-
-              return (
-                <div
-                  key={media.id}
-                  onClick={() => setSelectedMediaIdx(actualIdx)}
-                  className={`relative h-[280px] rounded-xl overflow-hidden bg-gray-100 cursor-pointer border-2 transition-all ${
-                    isSelected
-                      ? "border-black"
-                      : "border-transparent opacity-80 hover:opacity-100"
-                  }`}
-                >
-                  <Image
-                    src={media.url}
-                    alt={media.alt}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {thumbnailMedia.length > 4 && (
-          <button
-            type="button"
-            onClick={() => setShowAllMedia(!showAllMedia)}
-            className="text-xs font-semibold text-gray-900 underline cursor-pointer pt-1 block text-center w-full"
-          >
-            {showAllMedia ? "Show Less" : `Show More (${thumbnailMedia.length})`}
-          </button>
-        )}
-      </div>
-
-      {/* Right Column: Product Details, Color, Size, Package, Customizations & Actions */}
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-gray-900 uppercase">
-            {product.title}
-          </h1>
-          {activeSize?.itemCode && (
-            <p className="text-xs text-gray-500 mt-1">Code: {activeSize.itemCode}</p>
+              })}
+            </div>
           )}
         </div>
 
-        {!product.hidePrice && activeSize && (
+        {/* Right Column: Product Details, Color, Size, Package, Customizations & Actions */}
+        <div className="space-y-6">
           <div className="space-y-1">
-            <div className="flex items-baseline gap-3">
-              <span className="text-2xl font-bold text-gray-900">{formatRs(unitFinalPrice)}</span>
-              {(hasSale || hasDiscount) && (
-                <span className="text-sm text-gray-400 line-through">
-                  {formatRs(sellingPrice)}
-                </span>
-              )}
-              {hasDiscount && !hasSale && (
-                <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-md font-bold">
-                  {discountValue}% OFF
-                </span>
-              )}
-              {hasSale && (
-                <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded-md font-bold uppercase">
-                  Sale
-                </span>
-              )}
-            </div>
-            {(packageExtraPrice > 0 || customMessageExtraPrice > 0) && (
-              <p className="text-xs text-gray-500">
-                Base: {formatRs(basePrice)}
-                {packageExtraPrice > 0 ? ` + Package: ${formatRs(packageExtraPrice)}` : ""}
-                {customMessageExtraPrice > 0
-                  ? ` + Customization: ${formatRs(customMessageExtraPrice)}`
-                  : ""}
-              </p>
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-gray-900 uppercase">
+              {product.title}
+            </h1>
+            {activeSize?.itemCode && (
+              <p className="text-xs text-gray-500">Code: {activeSize.itemCode}</p>
             )}
           </div>
-        )}
 
-        {/* Color Swatches */}
-        <div className="space-y-3 pt-2 border-t border-gray-200">
-          <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
-            Color:{" "}
-            <span className="font-normal text-gray-900">
-              {selectedColorVariant.color.colorName}
-            </span>
-          </label>
-          <div className="flex flex-wrap gap-3">
-            {product.variants.map((cv) => {
-              const isSelected = selectedColorVariant.id === cv.id;
-              const sizes = cv.sizeVariants || [];
-              const isColorOutOfStock =
-                sizes.length > 0 && sizes.every((sv) => (sv.quantity ?? 0) <= 0);
-
-              return (
-                <button
-                  type="button"
-                  key={cv.id}
-                  onClick={() => handleSelectColor(cv)}
-                  className={`relative flex items-center gap-2 px-3.5 py-2 border rounded-xl transition-all cursor-pointer ${
-                    isSelected
-                      ? "border-black ring-1 ring-black bg-gray-50"
-                      : "border-gray-200 bg-white hover:border-gray-300"
-                  } ${isColorOutOfStock ? "opacity-50" : ""}`}
-                >
-                  <span
-                    className="w-4 h-4 rounded-full border border-gray-300 shadow-xs"
-                    style={{ backgroundColor: cv.color.colorCode }}
-                  />
-                  <span className="text-sm font-medium text-gray-900">{cv.color.colorName}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Size Variants for the Selected Color */}
-        {availableSizes.length > 0 && (
-          <div className="space-y-2.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
-              Size:{" "}
-              {activeSize?.size && (
-                <span className="font-normal text-gray-900">{activeSize.size}</span>
+          {!product.hidePrice && activeSize && (
+            <div className="space-y-1.5">
+              <div className="flex items-baseline gap-3">
+                <span className="text-2xl font-bold text-gray-900">
+                  {formatRs(unitFinalPrice)}
+                </span>
+                {(hasSale || hasDiscount) && (
+                  <span className="text-sm text-gray-400 line-through">
+                    {formatRs(sellingPrice)}
+                  </span>
+                )}
+                {hasDiscount && !hasSale && (
+                  <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-md font-bold">
+                    {discountValue}% OFF
+                  </span>
+                )}
+                {hasSale && (
+                  <span className="text-xs bg-red-600 text-white px-2 py-0.5 rounded-md font-bold uppercase">
+                    Sale
+                  </span>
+                )}
+              </div>
+              {(packageExtraPrice > 0 || customMessageExtraPrice > 0) && (
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  Base: {formatRs(basePrice)}
+                  {packageExtraPrice > 0 ? ` + Package: ${formatRs(packageExtraPrice)}` : ""}
+                  {customMessageExtraPrice > 0
+                    ? ` + Customization: ${formatRs(customMessageExtraPrice)}`
+                    : ""}
+                </p>
               )}
+            </div>
+          )}
+
+          {/* Color Swatches */}
+          <div className="space-y-3 pt-3 border-t border-gray-200">
+            <label className="block text-xs font-bold uppercase tracking-wider text-gray-700">
+              Color:{" "}
+              <span className="font-normal text-gray-900">
+                {selectedColorVariant.color.colorName}
+              </span>
             </label>
-            <div className="flex flex-wrap gap-2.5">
-              {availableSizes.map((sv) => {
-                const isSizeSelected = activeSize?.id === sv.id;
-                const isSizeOutOfStock = (sv.quantity ?? 0) <= 0;
+            <div className="flex flex-wrap gap-3">
+              {product.variants.map((cv) => {
+                const isSelected = selectedColorVariant.id === cv.id;
+                const sizes = cv.sizeVariants || [];
+                const isColorOutOfStock =
+                  sizes.length > 0 && sizes.every((sv) => (sv.quantity ?? 0) <= 0);
 
                 return (
                   <button
                     type="button"
-                    key={sv.id}
-                    onClick={() => handleSelectSize(sv)}
-                    className={`px-4 py-2 border rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                      isSizeSelected
-                        ? "border-black bg-neutral-900 text-white"
-                        : "border-gray-300 bg-white text-gray-900 hover:border-black"
-                    } ${isSizeOutOfStock ? "opacity-45 line-through" : ""}`}
+                    key={cv.id}
+                    onClick={() => handleSelectColor(cv)}
+                    className={`relative flex items-center gap-2 px-3.5 py-2 border rounded-xl transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-black ring-1 ring-black bg-gray-50"
+                        : "border-gray-200 bg-white hover:border-gray-300"
+                    } ${isColorOutOfStock ? "opacity-50" : ""}`}
                   >
-                    {sv.size || "Standard"}
+                    <span
+                      className="w-4 h-4 rounded-full border border-gray-300 shadow-xs"
+                      style={{ backgroundColor: cv.color.colorCode }}
+                    />
+                    <span className="text-sm font-medium text-gray-900">
+                      {cv.color.colorName}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
-        )}
 
-        {/* Package Options */}
-        <PackageOptionSelector
-          options={packageOptions}
-          selectedKey={activePackage.key}
-          onSelect={(opt) => setSelectedPackageKey(opt.key)}
-        />
-
-        {/* Collapsible "Personalize your order" with Glowing Closed State */}
-        {(allowFront || allowBack || allowNotes || allowImgUpload) && (
-          <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => setIsPersonalizeOpen((prev) => !prev)}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-left transition-all cursor-pointer ${
-                !isPersonalizeOpen
-                  ? "bg-white border border-emerald-400/80 ring-2 ring-emerald-400/70 shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_26px_rgba(16,185,129,0.5)]"
-                  : "bg-gray-100/80 border border-gray-200"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-gray-900">
-                {!isPersonalizeOpen && (
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          {/* Size Variants for the Selected Color */}
+          {availableSizes.length > 0 && (
+            <div className="space-y-2.5 pt-1">
+              <label className="block text-xs font-bold uppercase tracking-wider text-gray-700">
+                Size:{" "}
+                {activeSize?.size && (
+                  <span className="font-normal text-gray-900">{activeSize.size}</span>
                 )}
-                Personalize your order
-                {product.customMessagePrice !== undefined &&
-                  Number(product.customMessagePrice) > 0 && (
-                    <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      +{formatRs(Number(product.customMessagePrice))}
-                    </span>
+              </label>
+              <div className="flex flex-wrap gap-2.5">
+                {availableSizes.map((sv) => {
+                  const isSizeSelected = activeSize?.id === sv.id;
+                  const isSizeOutOfStock = (sv.quantity ?? 0) <= 0;
+
+                  return (
+                    <button
+                      type="button"
+                      key={sv.id}
+                      onClick={() => handleSelectSize(sv)}
+                      className={`px-4 py-2 border rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                        isSizeSelected
+                          ? "border-black bg-neutral-900 text-white"
+                          : "border-gray-300 bg-white text-gray-900 hover:border-black"
+                      } ${isSizeOutOfStock ? "opacity-45 line-through" : ""}`}
+                    >
+                      {sv.size || "Standard"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Package Options */}
+          <PackageOptionSelector
+            options={packageOptions}
+            selectedKey={activePackage.key}
+            onSelect={(opt) => setSelectedPackageKey(opt.key)}
+          />
+
+          {/* Collapsible "Personalize your order" with Glowing Closed State */}
+          {hasPersonalizeOptions && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setIsPersonalizeOpen((prev) => !prev)}
+                className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-left transition-all cursor-pointer ${
+                  !isPersonalizeOpen
+                    ? "bg-white border border-emerald-400/80 ring-2 ring-emerald-400/70 shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_26px_rgba(16,185,129,0.5)]"
+                    : "bg-gray-100/80 border border-gray-200"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-gray-900">
+                  {!isPersonalizeOpen && (
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   )}
-              </span>
-
-              {isPersonalizeOpen ? (
-                <ChevronUp className="w-4 h-4 text-gray-700 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-emerald-700 shrink-0" />
-              )}
-            </button>
-
-            {isPersonalizeOpen && (
-              <div className="border border-gray-200 rounded-2xl p-4 space-y-4 bg-white shadow-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-gray-900">
-                    Personalization &amp; Custom Options
-                  </span>
+                  Personalize your order
                   {product.customMessagePrice !== undefined &&
                     Number(product.customMessagePrice) > 0 && (
-                      <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-full">
-                        +{formatRs(Number(product.customMessagePrice))} customization charge
+                      <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        +{formatRs(Number(product.customMessagePrice))}
                       </span>
                     )}
-                </div>
+                </span>
 
-                {allowFront && (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-700">
-                      {product.frontMessageTitle || "Front message Title :"}
-                    </label>
-                    <input
-                      type="text"
-                      value={frontMessage}
-                      onChange={(e) => setFrontMessage(e.target.value)}
-                      placeholder="Enter front message..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
+                {isPersonalizeOpen ? (
+                  <ChevronUp className="w-4 h-4 text-gray-700 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-emerald-700 shrink-0" />
                 )}
+              </button>
 
-                {allowBack && (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-700">
-                      {product.backMessageTitle || "Back message Title :"}
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={backMessage}
-                      onChange={(e) => setBackMessage(e.target.value)}
-                      placeholder="Enter back message..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
-                )}
-
-                {allowNotes && (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-700">
-                      {product.additionalNotesTitle || "Additional Notes Title :"}
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={additionalNotes}
-                      onChange={(e) => setAdditionalNotes(e.target.value)}
-                      placeholder="Enter any extra instructions..."
-                      className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-                    />
-                  </div>
-                )}
-
-                {allowImgUpload && (
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-medium text-gray-700">
-                      {product.uploadImageTitle || "Image Upload box:"}
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <label className="flex-1 flex flex-col items-center justify-center gap-1.5 px-4 py-5 bg-sky-50/60 border border-dashed border-sky-200 hover:border-sky-400 rounded-2xl text-xs text-gray-700 cursor-pointer transition-colors text-center">
-                        <Upload className="w-4 h-4 text-sky-600" />
-                        <span className="font-medium text-gray-800 truncate max-w-full">
-                          {uploadedImageName || "Click To Upload or drag and drop"}
+              {isPersonalizeOpen && (
+                <div className="border border-gray-200 rounded-2xl p-5 space-y-5 bg-white shadow-xs">
+                  {/* Top Header of Personalization & Custom Options */}
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-900">
+                      Personalization &amp; Custom Options
+                    </span>
+                    {product.customMessagePrice !== undefined &&
+                      Number(product.customMessagePrice) > 0 && (
+                        <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-full">
+                          +{formatRs(Number(product.customMessagePrice))} customization charge
                         </span>
-                        <span className="text-[11px] text-gray-500">
-                          Maximum file size for this demo: 3MB
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleCustomImageChange}
-                          className="hidden"
-                        />
+                      )}
+                  </div>
+
+                  {/* About Packaging right at the top of Personalization & Custom Options */}
+                  {aboutPackagingText && (
+                    <div className="rounded-xl bg-gray-50 border border-gray-200 p-3.5 space-y-1">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900">
+                        <Package className="w-3.5 h-3.5 text-gray-700 shrink-0" />
+                        <span>About Packaging</span>
+                      </div>
+                      <p className="text-xs text-gray-600 leading-relaxed whitespace-pre-line">
+                        {aboutPackagingText}
+                      </p>
+                    </div>
+                  )}
+
+                  {allowFront && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-gray-800">
+                        {product.frontMessageTitle || "Front message Title :"}
                       </label>
+                      <input
+                        type="text"
+                        value={frontMessage}
+                        onChange={(e) => setFrontMessage(e.target.value)}
+                        placeholder="Enter front message..."
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                  )}
+
+                  {allowBack && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-gray-800">
+                        {product.backMessageTitle || "Back message Title :"}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={backMessage}
+                        onChange={(e) => setBackMessage(e.target.value)}
+                        placeholder="Enter back message..."
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                  )}
+
+                  {allowNotes && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-gray-800">
+                        {product.additionalNotesTitle || "Additional Notes Title :"}
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={additionalNotes}
+                        onChange={(e) => setAdditionalNotes(e.target.value)}
+                        placeholder="Enter any extra instructions..."
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                  )}
+
+                  {allowImgUpload && (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-gray-800">
+                        {product.uploadImageTitle || "Image Upload box:"}
+                      </label>
+                      <div className="flex items-center gap-3">
+                        <label className="flex-1 flex flex-col items-center justify-center gap-1.5 px-4 py-5 bg-gray-50/80 border border-dashed border-gray-300 hover:border-black rounded-2xl text-xs text-gray-700 cursor-pointer transition-colors text-center">
+                          <Upload className="w-4 h-4 text-gray-700" />
+                          <span className="font-medium text-gray-900 truncate max-w-full">
+                            {uploadedImageName || "Click To Upload or drag and drop"}
+                          </span>
+                          <span className="text-[11px] text-gray-500">
+                            Maximum file size: 3MB
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleCustomImageChange}
+                            className="hidden"
+                          />
+                        </label>
+                        {uploadedImageBase64 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadedImageBase64("");
+                              setUploadedImageName("");
+                            }}
+                            className="px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
                       {uploadedImageBase64 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadedImageBase64("");
-                            setUploadedImageName("");
-                          }}
-                          className="px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
-                        >
-                          Clear
-                        </button>
+                        <div className="pt-2 flex items-center gap-2.5">
+                          <img
+                            src={uploadedImageBase64}
+                            alt={uploadedImageName || "Uploaded preview"}
+                            className="w-12 h-12 rounded-lg object-cover border border-gray-200"
+                          />
+                          <span className="text-xs text-gray-600 truncate">
+                            {uploadedImageName}
+                          </span>
+                        </div>
                       )}
                     </div>
-                    {uploadedImageBase64 && (
-                      <div className="pt-1 flex items-center gap-2.5">
-                        <img
-                          src={uploadedImageBase64}
-                          alt={uploadedImageName || "Uploaded preview"}
-                          className="w-12 h-12 rounded-lg object-cover border border-gray-200"
-                        />
-                        <span className="text-xs text-gray-600 truncate">{uploadedImageName}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2.5 text-xs font-medium text-gray-700 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+            <Truck className="w-4 h-4 text-gray-900 shrink-0" />
+            <span>FREE SHIPPING WHEN YOU BUY MORE THAN Rs 2899</span>
           </div>
-        )}
 
-        <div className="flex items-center gap-2.5 text-xs text-gray-700 bg-gray-50 p-3 rounded-xl border border-gray-200">
-          <Truck className="w-4 h-4 text-gray-900 shrink-0" />
-          <span>FREE SHIPPING WHEN YOU BUY MORE THAN 1 PRODUCT</span>
-        </div>
+          {!product.hidePrice && (
+            <div className="space-y-3.5 pt-2">
+              <div className="flex gap-4 items-center">
+                <div className="flex items-center border border-gray-300 rounded-xl px-3 py-3 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="text-gray-500 hover:text-black cursor-pointer px-1"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="px-4 text-sm font-semibold text-gray-900">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity(Math.min(maxStock, quantity + 1))}
+                    disabled={quantity >= maxStock}
+                    className="text-gray-500 hover:text-black cursor-pointer px-1 disabled:opacity-30"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
 
-        {!product.hidePrice && (
-          <div className="space-y-4 pt-2">
-            <div className="flex gap-4 items-center">
-              <div className="flex items-center border border-gray-300 rounded-xl px-3 py-3 bg-white">
                 <button
                   type="button"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="text-gray-500 hover:text-black cursor-pointer px-1"
+                  onClick={handleAddToCart}
+                  disabled={maxStock <= 0}
+                  className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-neutral-900 text-white font-medium rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-50 shadow-sm text-sm"
                 >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="px-4 text-sm font-semibold text-gray-900">{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity(Math.min(maxStock, quantity + 1))}
-                  disabled={quantity >= maxStock}
-                  className="text-gray-500 hover:text-black cursor-pointer px-1 disabled:opacity-30"
-                >
-                  <Plus className="w-4 h-4" />
+                  <ShoppingBag className="w-4 h-4" /> Add to Cart
                 </button>
               </div>
 
               <button
                 type="button"
-                onClick={handleAddToCart}
+                onClick={handleBuyNow}
                 disabled={maxStock <= 0}
-                className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-neutral-900 text-white font-medium rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-50 shadow-sm text-sm"
+                className="w-full flex items-center justify-center gap-2 py-3.5 bg-white border border-black text-black font-medium rounded-xl hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50 text-sm"
               >
-                <ShoppingBag className="w-4 h-4" /> Add to Cart
+                <Zap className="w-4 h-4" /> Buy Now
               </button>
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={maxStock <= 0}
-              className="w-full flex items-center justify-center gap-2 py-3.5 bg-white border border-black text-black font-medium rounded-xl hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50 text-sm"
-            >
-              <Zap className="w-4 h-4" /> Buy Now
-            </button>
-          </div>
-        )}
-
-        {product.description && (
-          <div className="border-t border-gray-200 pt-6 space-y-2">
-            <button
-              type="button"
-              onClick={() => setIsDescOpen(!isDescOpen)}
-              className="w-full flex justify-between items-center text-xs font-bold tracking-widest uppercase text-gray-700 cursor-pointer"
-            >
-              <span>Description</span>
-              {isDescOpen ? (
-                <ChevronUp className="w-4 h-4" />
-              ) : (
-                <ChevronDown className="w-4 h-4" />
+          {product.description && (
+            <div className="border-t border-gray-200 pt-6 space-y-2">
+              <button
+                type="button"
+                onClick={() => setIsDescOpen(!isDescOpen)}
+                className="w-full flex justify-between items-center text-xs font-bold tracking-widest uppercase text-gray-700 cursor-pointer"
+              >
+                <span>Description</span>
+                {isDescOpen ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+              {isDescOpen && (
+                <div className="text-sm text-gray-600 leading-relaxed pt-2 whitespace-pre-line">
+                  {product.description}
+                </div>
               )}
+            </div>
+          )}
+        </div>
+
+        {/* Fullscreen Lightbox Modal (Images & Video) */}
+        {isLightboxOpen && activeMediaItem && (
+          <div
+            className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 outline-none"
+            tabIndex={0}
+            onClick={() => setIsLightboxOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setIsLightboxOpen(false);
+              if (e.key === "ArrowLeft") handlePrevMedia();
+              if (e.key === "ArrowRight") handleNextMedia();
+            }}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsLightboxOpen(false);
+              }}
+              aria-label="Close fullscreen view"
+              className="absolute top-6 right-6 text-white hover:text-gray-300 bg-white/10 hover:bg-white/20 p-2.5 rounded-full cursor-pointer z-20 transition-colors"
+            >
+              <X className="w-6 h-6" />
             </button>
-            {isDescOpen && (
-              <div className="text-sm text-gray-600 leading-relaxed pt-2 whitespace-pre-line">
-                {product.description}
-              </div>
+
+            <div className="absolute top-6 left-6 text-white/80 text-sm font-medium z-20">
+              {safeActiveIdx + 1} / {galleryMedia.length}
+            </div>
+
+            {galleryMedia.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={handlePrevMedia}
+                  aria-label="Previous media"
+                  className="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 text-white hover:text-gray-200 bg-white/10 hover:bg-white/20 p-3 rounded-full cursor-pointer z-20 transition-colors"
+                >
+                  <ChevronDown className="w-6 h-6 rotate-90" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleNextMedia}
+                  aria-label="Next media"
+                  className="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 text-white hover:text-gray-200 bg-white/10 hover:bg-white/20 p-3 rounded-full cursor-pointer z-20 transition-colors"
+                >
+                  <ChevronDown className="w-6 h-6 -rotate-90" />
+                </button>
+              </>
             )}
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-5xl h-[85vh] flex items-center justify-center"
+            >
+              {activeMediaItem.kind === "video" ? (
+                <video
+                  key={activeMediaItem.url}
+                  src={activeMediaItem.url}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="metadata"
+                  className="max-h-full max-w-full rounded-2xl object-contain bg-black"
+                />
+              ) : (
+                <div className="relative w-full h-full">
+                  <Image
+                    src={activeMediaItem.url}
+                    alt={activeMediaItem.alt || "fullscreen view"}
+                    fill
+                    unoptimized
+                    className="object-contain"
+                    priority
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Lightbox Modal (Images Only) */}
-      {isLightboxOpen && activeMediaItem?.kind === "image" && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 outline-none"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setIsLightboxOpen(false);
-            if (e.key === "ArrowLeft") {
-              setSelectedMediaIdx((prev) => (prev > 0 ? prev - 1 : galleryMedia.length - 1));
-            }
-            if (e.key === "ArrowRight") {
-              setSelectedMediaIdx((prev) => (prev < galleryMedia.length - 1 ? prev + 1 : 0));
-            }
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setIsLightboxOpen(false)}
-            className="absolute top-6 right-6 text-white hover:text-gray-300 bg-white/10 p-2.5 rounded-full cursor-pointer z-10"
-          >
-            <X className="w-6 h-6" />
-          </button>
-
-          <div className="absolute top-6 left-6 text-white/70 text-sm font-medium">
-            {selectedMediaIdx + 1} / {galleryMedia.length}
-          </div>
-
-          <div className="relative w-full max-w-5xl h-[85vh] flex items-center justify-center">
-            <div className="relative w-full h-full">
-              <Image
-                src={activeMediaItem.url}
-                alt="fullscreen view"
-                fill
-                unoptimized
-                className="object-contain"
-                priority
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      <ProductItemSection
+        title="YOU MAY ALSO LIKE"
+        gender={product.category.targetGender}
+        excludeProductId={product.id}
+      />
     </div>
   );
 }

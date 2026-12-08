@@ -2,6 +2,7 @@ package com.shanaka.Jewellery_store.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shanaka.Jewellery_store.model.Gender;
+import jakarta.validation.constraints.AssertTrue;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -30,6 +31,8 @@ public class UpdateProductRequest {
     @JsonProperty("allowBackMessage")
     private boolean allowBackMessage;
 
+    private String aboutPackaging;
+
     private BigDecimal customMessagePrice;
 
     @JsonProperty("allowImageUpload")
@@ -48,4 +51,30 @@ public class UpdateProductRequest {
 
     private Long categoryId;
     private List<UpdateColorVariantDto> variants = new ArrayList<>();
+
+    @AssertTrue(message = "Front side message title is required when front side message is enabled")
+    public boolean isFrontTitleValid() {
+        return !allowFrontMessage || (frontMessageTitle != null && !frontMessageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Back side message title is required when back side message is enabled")
+    public boolean isBackTitleValid() {
+        return !allowBackMessage || (backMessageTitle != null && !backMessageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Upload image title is required when image upload is enabled")
+    public boolean isUploadImageTitleValid() {
+        return !allowImageUpload || (uploadImageTitle != null && !uploadImageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Additional notes title is required when additional notes is enabled")
+    public boolean isAdditionalNotesTitleValid() {
+        return !allowAdditionalNotes || (additionalNotesTitle != null && !additionalNotesTitle.isBlank());
+    }
+
+    @AssertTrue(message = "About packaging description is required when any personalization option is enabled")
+    public boolean isAboutPackagingValid() {
+        boolean anyPersonalization = allowFrontMessage || allowBackMessage || allowImageUpload || allowAdditionalNotes;
+        return !anyPersonalization || (aboutPackaging != null && !aboutPackaging.isBlank());
+    }
 }

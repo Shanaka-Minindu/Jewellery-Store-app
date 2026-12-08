@@ -44,6 +44,8 @@ export const CartItemDetailedDisplay: React.FC<CartItemDetailedDisplayProps> = (
 
   const hasProductDiscount = item.sellingPrice > item.discountedBasePrice;
 
+  console.log(item);
+
   return (
     <div
       className={`rounded-2xl p-4 transition-all border ${

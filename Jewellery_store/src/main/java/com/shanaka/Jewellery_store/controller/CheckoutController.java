@@ -1,11 +1,10 @@
 package com.shanaka.Jewellery_store.controller;
 
-import com.shanaka.Jewellery_store.dto.CheckoutOrderReqDto;
-import com.shanaka.Jewellery_store.dto.CheckoutOrderResDto;
-import com.shanaka.Jewellery_store.dto.RevalidateCartRequestDto;
-import com.shanaka.Jewellery_store.dto.RevalidatedCartItemDto;
+import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.service.CheckoutService;
+import com.shanaka.Jewellery_store.service.S3Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,6 +17,9 @@ import java.util.List;
 public class CheckoutController {
 
     private final CheckoutService checkoutService;
+
+    @Autowired
+    private S3Service s3Service;
 
     @PostMapping("/revalidate")
     public ResponseEntity<List<RevalidatedCartItemDto>> revalidateCart(
@@ -32,5 +34,28 @@ public class CheckoutController {
     ) {
         CheckoutOrderResDto response = checkoutService.placeOrder(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/delivery-info")
+    public ResponseEntity<DeliveryInfoDto> getDeliveryInfo() {
+        DeliveryInfoDto info = checkoutService.getSavedDeliveryInfo();
+        if (info == null) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(info);
+    }
+
+    @GetMapping("/presigned-url")
+    public ResponseEntity<PresignedUrlResDto> getCustomizationPresignedUrl(
+            @RequestParam String fileName,
+            @RequestParam String fileType) {
+
+        String uploadUrl = s3Service.generateOrderCustomizationUploadUrl(fileName, fileType);
+
+        PresignedUrlResDto response = PresignedUrlResDto.builder()
+                .uploadUrl(uploadUrl)
+                .build();
+
+        return ResponseEntity.ok(response);
     }
 }

@@ -12,6 +12,7 @@ interface ProductItemSectionProps {
   title?: string;
   gender?: Gender;
   categoryId?: number | null;
+  excludeProductId?: number | null;
 }
 
 const normalizeGender = (raw?: string): Gender => {
@@ -38,6 +39,7 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
   title = "OUR BESTSELLERS",
   gender: genderProp,
   categoryId: categoryIdProp,
+  excludeProductId = null,
 }) => {
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -52,7 +54,7 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
   const [thumbWidthPercent, setThumbWidthPercent] = useState<number>(35);
   const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
   const [canScrollRight, setCanScrollRight] = useState<boolean>(false);
-
+  
   useEffect(() => {
     let active = true;
     const loadRandomProducts = async () => {
@@ -63,7 +65,7 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
           resolvedCategoryId
         );
         if (active) {
-          setProducts(data || []);
+          setProducts(Array.isArray(data) ? data : []);
         }
       } catch (err) {
         console.error("Failed to fetch random products:", err);
@@ -136,6 +138,17 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
     router.push(`/store/${slug}${query}`);
   };
 
+  const normalizedExcludeId =
+    excludeProductId !== undefined &&
+    excludeProductId !== null &&
+    Number.isFinite(Number(excludeProductId))
+      ? Number(excludeProductId)
+      : null;
+
+  const safeProducts = (Array.isArray(products) ? products : []).filter(
+    (product) => normalizedExcludeId === null || Number(product.id) !== normalizedExcludeId
+  );
+
   return (
     <section className="w-full py-15 bg-white">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-8">
@@ -157,7 +170,7 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
               </div>
             ))}
           </div>
-        ) : products.length === 0 ? (
+        ) : safeProducts.length === 0 ? (
           <div className="py-12 text-center text-sm text-gray-500">
             No products found for this collection.
           </div>
@@ -187,12 +200,12 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
               </button>
             )}
 
-            <div
+<div
               ref={scrollContainerRef}
               onScroll={updateScrollMetrics}
-              className="flex items-start gap-4 overflow-x-auto scroll-smooth pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+              className="flex items-start gap-4 overflow-x-auto scroll-smooth p-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
             >
-              {products.map((product) => (
+              {safeProducts.map((product) => (
                 <div
                   key={product.id}
                   className="shrink-0 w-[68%] sm:w-[46%] md:w-[38%] lg:w-[30.2%]"

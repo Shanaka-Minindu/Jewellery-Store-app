@@ -9,7 +9,7 @@ import { productService } from "@/services/productService";
 import { colorService } from "@/services/colorService";
 import { packageCategoryService } from "@/services/packageCategoryService";
 import { toast } from "sonner";
-import { Trash2, Upload, X, Plus, Package, MessageSquareText, Bold } from "lucide-react";
+import { Trash2, Upload, X, Plus, Package, MessageSquareText, Sparkles, Palette } from "lucide-react";
 import { productFormSchema } from "@/schemas/productSchema";
 import {
   Gender,
@@ -105,12 +105,13 @@ export const AddProduct: React.FC<AddProductProps> = ({
       isHidden: false,
       allowFrontMessage: false,
       allowBackMessage: false,
-      allowAdditionalNotes:false,
-  allowImageUpload:false,
-  frontMessageTitle: "",
-  backMessageTitle: "",
-  uploadImageTitle: "",
-  additionalNotesTitle: "",
+      allowAdditionalNotes: false,
+      allowImageUpload: false,
+      frontMessageTitle: "",
+      backMessageTitle: "",
+      uploadImageTitle: "",
+      additionalNotesTitle: "",
+      aboutPackaging: "",
       customMessagePrice: "",
     },
   });
@@ -119,8 +120,10 @@ export const AddProduct: React.FC<AddProductProps> = ({
   const allowFrontMessage = watch("allowFrontMessage");
   const allowBackMessage = watch("allowBackMessage");
   const allowImageUpload = watch("allowImageUpload");
-  const allowAdditionalNotes= watch("allowAdditionalNotes");
-  const hasAnyCustomMessage = Boolean(allowFrontMessage || allowBackMessage||allowAdditionalNotes||allowImageUpload);
+  const allowAdditionalNotes = watch("allowAdditionalNotes");
+  const hasAnyCustomMessage = Boolean(
+    allowFrontMessage || allowBackMessage || allowAdditionalNotes || allowImageUpload
+  );
 
   const [packageCategories, setPackageCategories] = useState<PackageCategoryResDto[]>([]);
   const [selectedPackageCategoryIds, setSelectedPackageCategoryIds] = useState<number[]>([]);
@@ -137,52 +140,52 @@ export const AddProduct: React.FC<AddProductProps> = ({
   const [isCreatingColor, setIsCreatingColor] = useState(false);
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
-const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
-const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>("");
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>("");
 
-const safePackageCategories = Array.isArray(packageCategories) ? packageCategories : [];
+  const safePackageCategories = Array.isArray(packageCategories) ? packageCategories : [];
 
-const filteredPackageCategories = useMemo(
-  () =>
-    safePackageCategories.filter((pkg) =>
-      matchesProductGender(pkg.gender, selectedGender)
-    ),
-  [safePackageCategories, selectedGender]
-);
+  const filteredPackageCategories = useMemo(
+    () =>
+      safePackageCategories.filter((pkg) =>
+        matchesProductGender(pkg.gender, selectedGender)
+      ),
+    [safePackageCategories, selectedGender]
+  );
 
-const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
+  const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  if (!file.type.startsWith("video/")) {
-    toast.error("Please select a valid video file (e.g., MP4, WebM).");
-    return;
-  }
+    if (!file.type.startsWith("video/")) {
+      toast.error("Please select a valid video file (e.g., MP4, WebM).");
+      return;
+    }
 
-  // Optional 50MB limit check—adjust if needed
-  if (file.size > 50 * 1024 * 1024) {
-    toast.error("Video file must be 50MB or smaller.");
-    return;
-  }
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Video file must be 50MB or smaller.");
+      return;
+    }
 
-  if (videoPreviewUrl) {
-    URL.revokeObjectURL(videoPreviewUrl);
-  }
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
 
-  setVideoFile(file);
-  setVideoPreviewUrl(URL.createObjectURL(file));
-  setUploadedVideoUrl("");
-};
+    setVideoFile(file);
+    setVideoPreviewUrl(URL.createObjectURL(file));
+    setUploadedVideoUrl("");
+  };
 
-const handleClearVideo = () => {
-  if (videoPreviewUrl) {
-    URL.revokeObjectURL(videoPreviewUrl);
-  }
-  setVideoFile(null);
-  setVideoPreviewUrl("");
-  setUploadedVideoUrl("");
-  setValue("videoUrl", "");
-};
+  const handleClearVideo = () => {
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(null);
+    setVideoPreviewUrl("");
+    setUploadedVideoUrl("");
+    setValue("videoUrl", "");
+  };
+
   useEffect(() => {
     const loadInitialData = async () => {
       try {
@@ -205,9 +208,6 @@ const handleClearVideo = () => {
     [categories, selectedGender]
   );
 
-
-
-  // When gender changes, clear mismatched category and package selections
   useEffect(() => {
     if (!selectedGender) return;
     setValue("categoryId", "" as any);
@@ -216,7 +216,6 @@ const handleClearVideo = () => {
     );
   }, [selectedGender, setValue, filteredPackageCategories]);
 
-  // Reset custom message price to 0 when both front & back options are unchecked
   useEffect(() => {
     if (!hasAnyCustomMessage) {
       setValue("customMessagePrice", 0);
@@ -437,11 +436,33 @@ const handleClearVideo = () => {
     const frontAllowed = Boolean(formValues.allowFrontMessage);
     const backAllowed = Boolean(formValues.allowBackMessage);
     const imageUploadAllow = Boolean(formValues.allowImageUpload);
-    const additionalNotesAllow = Boolean(formValues.additionalNotesTitle);
-    const parsedMessagePrice =
-      frontAllowed || backAllowed ||imageUploadAllow ||additionalNotesAllow
-        ? Math.max(0, Number(formValues.customMessagePrice || 0))
-        : 0;
+    const additionalNotesAllow = Boolean(formValues.allowAdditionalNotes);
+    const anyPersonalization = frontAllowed || backAllowed || imageUploadAllow || additionalNotesAllow;
+
+    if (frontAllowed && !formValues.frontMessageTitle?.trim()) {
+      toast.error("Please enter a Front Side Message Title.");
+      return;
+    }
+    if (backAllowed && !formValues.backMessageTitle?.trim()) {
+      toast.error("Please enter a Back Side Message Title.");
+      return;
+    }
+    if (additionalNotesAllow && !formValues.additionalNotesTitle?.trim()) {
+      toast.error("Please enter an Additional Note Title.");
+      return;
+    }
+    if (imageUploadAllow && !formValues.uploadImageTitle?.trim()) {
+      toast.error("Please enter an Upload Image Title.");
+      return;
+    }
+    if (anyPersonalization && !formValues.aboutPackaging?.trim()) {
+      toast.error("Please add About Packaging details to explain the personalization feature.");
+      return;
+    }
+
+    const parsedMessagePrice = anyPersonalization
+      ? Math.max(0, Number(formValues.customMessagePrice || 0))
+      : 0;
 
     setIsUploading(true);
     const toastId = toast.loading("Uploading color images to S3 and saving product...");
@@ -480,31 +501,34 @@ const handleClearVideo = () => {
           sizes: formattedSizes,
         });
       }
+
       let finalVideoUrl = uploadedVideoUrl || formValues.videoUrl?.trim() || undefined;
       if (videoFile) {
         finalVideoUrl = await productService.uploadFileToS3(videoFile);
         setUploadedVideoUrl(finalVideoUrl);
       }
+
       const payload: ProductReqDto = {
-        title: formValues.title,
-  description: formValues.description,
-  videoUrl: finalVideoUrl,
+        title: formValues.title.trim(),
+        description: formValues.description?.trim() || undefined,
+        videoUrl: finalVideoUrl,
         productFor: formValues.productFor,
         isNewArrival: Boolean(formValues.isNewArrival),
         hidePrice: Boolean(formValues.hidePrice),
         isHidden: Boolean(formValues.isHidden),
         allowFrontMessage: frontAllowed,
         allowBackMessage: backAllowed,
+        allowImageUpload: imageUploadAllow,
+        allowAdditionalNotes: additionalNotesAllow,
+        frontMessageTitle: frontAllowed ? formValues.frontMessageTitle?.trim() : undefined,
+        backMessageTitle: backAllowed ? formValues.backMessageTitle?.trim() : undefined,
+        uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() : undefined,
+        additionalNotesTitle: additionalNotesAllow ? formValues.additionalNotesTitle?.trim() : undefined,
+        aboutPackaging: anyPersonalization ? formValues.aboutPackaging?.trim() : undefined,
         customMessagePrice: parsedMessagePrice,
         categoryId: Number(formValues.categoryId),
         packageCategoryIds: selectedPackageCategoryIds,
         colors: formattedColors,
-        allowImageUpload: imageUploadAllow,
-        allowAdditionalNotes: additionalNotesAllow,
-        additionalNotesTitle:formValues.additionalNotesTitle,
-        backMessageTitle:formValues.backMessageTitle,
-        frontMessageTitle:formValues.frontMessageTitle,
-        uploadImageTitle:formValues.uploadImageTitle
       };
 
       await onSubmitAction(payload);
@@ -520,103 +544,155 @@ const handleClearVideo = () => {
   const activeColor = selectedColors[activeTabIdx];
 
   return (
-    <div className="w-full max-w-5xl mx-auto bg-white border border-gray-200 rounded-3xl p-8 shadow-sm space-y-8 relative">
-      <h2 className="text-2xl font-bold text-gray-900">Add Product</h2>
-
-      <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-6">
-        {/* Product Title */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Product Title :</label>
-          <input
-            type="text"
-            {...register("title")}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter product title..."
-          />
-          {errors.title && <p className="text-xs text-red-500 mt-1">{errors.title.message}</p>}
-        </div>
-
-        {/* Product Description */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Product Description :
-          </label>
-          <textarea
-            {...register("description")}
-            rows={3}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter description..."
-          />
-        </div>
-
-        {/* Product For & Gender-Filtered Product Category */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Product For :</label>
-            <select
-              {...register("productFor")}
-              defaultValue=""
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer"
-            >
-              <option value="" disabled>
-                Select target gender...
-              </option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-              <option value="UNISEX">Unisex</option>
-            </select>
-            {errors.productFor && (
-              <p className="text-xs text-red-500 mt-1">{errors.productFor.message}</p>
-            )}
+    <div className="w-full max-w-5xl mx-auto bg-white border border-indigo-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-8 relative">
+      {/* Header Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 border border-indigo-100 px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+            <Sparkles className="w-5 h-5" />
           </div>
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Add New Product</h2>
+            <p className="text-xs text-gray-600">
+              Configure product details, personalization options, color variants, and pricing.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-7">
+        {/* Basic Details Card */}
+        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/30 p-5 sm:p-6 space-y-5">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-indigo-700">
+            1. Basic Product Information
+          </h3>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Product Category :
+            <label className="block text-sm font-semibold text-gray-800 mb-2">
+              Product Title :
             </label>
-            <select
-              {...register("categoryId")}
-              defaultValue=""
-              disabled={!selectedGender}
-              className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 cursor-pointer disabled:bg-gray-50 disabled:text-gray-400"
-            >
-              <option value="" disabled>
-                {selectedGender ? "Select category..." : "Select Product For first..."}
-              </option>
-              {filteredCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.title} ({cat.gender})
+            <input
+              type="text"
+              {...register("title")}
+              className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Enter product title..."
+            />
+            {errors.title && <p className="text-xs text-rose-600 mt-1">{errors.title.message}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-800 mb-2">
+              Product Description :
+            </label>
+            <textarea
+              {...register("description")}
+              rows={3}
+              className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Enter description..."
+            />
+          </div>
+
+          {/* Product For & Gender-Filtered Product Category */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+            <div>
+              <label className="block text-sm font-semibold text-gray-800 mb-2">
+                Product For :
+              </label>
+              <select
+                {...register("productFor")}
+                defaultValue=""
+                className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-gray-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="" disabled>
+                  Select target gender...
                 </option>
-              ))}
-            </select>
-            {errors.categoryId && (
-              <p className="text-xs text-red-500 mt-1">{errors.categoryId.message}</p>
-            )}
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="UNISEX">Unisex</option>
+              </select>
+              {errors.productFor && (
+                <p className="text-xs text-rose-600 mt-1">{errors.productFor.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-800 mb-2">
+                Product Category :
+              </label>
+              <select
+                {...register("categoryId")}
+                defaultValue=""
+                disabled={!selectedGender}
+                className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-gray-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-100 disabled:text-gray-400"
+              >
+                <option value="" disabled>
+                  {selectedGender ? "Select category..." : "Select Product For first..."}
+                </option>
+                {filteredCategories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.title} ({cat.gender})
+                  </option>
+                ))}
+              </select>
+              {errors.categoryId && (
+                <p className="text-xs text-rose-600 mt-1">{errors.categoryId.message}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Visibility & Display Flags */}
+          <div className="flex flex-wrap gap-4 pt-1">
+            <label className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-indigo-100 text-sm font-medium text-gray-800 cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("isNewArrival")}
+                className="w-4 h-4 accent-indigo-600 rounded cursor-pointer"
+              />
+              <span>New Arrival</span>
+            </label>
+
+            <label className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-amber-100 text-sm font-medium text-gray-800 cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("hidePrice")}
+                className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+              />
+              <span>Hide Price</span>
+            </label>
+
+            <label className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-rose-100 text-sm font-medium text-gray-800 cursor-pointer">
+              <input
+                type="checkbox"
+                {...register("isHidden")}
+                className="w-4 h-4 accent-rose-600 rounded cursor-pointer"
+              />
+              <span>Hide Product (Storefront)</span>
+            </label>
           </div>
         </div>
 
-        {/* Allowed Package Categories (Gender-Filtered Multi-Select Checkboxes) */}
-        <div className="border border-gray-200 rounded-2xl p-6 space-y-3 bg-gray-50/40">
-          <div className="flex items-center justify-between">
+        {/* Allowed Package Categories */}
+        <div className="border border-purple-200/80 rounded-2xl p-5 sm:p-6 space-y-3 bg-gradient-to-br from-purple-50/50 to-white">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <Package className="w-4 h-4 text-gray-800" />
-              <h3 className="text-base font-semibold text-gray-900">
-                Allowed Package Categories :
+              <Package className="w-4 h-4 text-purple-700" />
+              <h3 className="text-base font-bold text-gray-900">
+                2. Allowed Package Categories :
               </h3>
             </div>
             {selectedGender && (
-              <span className="text-xs text-gray-500">
-                Showing {selectedGender === "UNISEX" ? "UNISEX" : `${selectedGender} & UNISEX`} collections
+              <span className="rounded-full bg-purple-100 px-3 py-0.5 text-xs font-semibold text-purple-800">
+                {selectedGender === "UNISEX" ? "UNISEX" : `${selectedGender} & UNISEX`} collections
               </span>
             )}
           </div>
 
           {!selectedGender ? (
-            <p className="text-xs text-gray-400 py-2">
+            <p className="text-xs text-gray-500 py-2">
               Select a target gender (&ldquo;Product For&rdquo;) above to view matching package categories.
             </p>
           ) : filteredPackageCategories.length === 0 ? (
-            <p className="text-xs text-gray-400 py-2">
+            <p className="text-xs text-gray-500 py-2">
               No package categories available for this gender.
             </p>
           ) : (
@@ -628,8 +704,8 @@ const handleClearVideo = () => {
                     key={pkg.id}
                     className={`flex items-center justify-between p-3.5 rounded-xl border cursor-pointer transition-all ${
                       checked
-                        ? "border-black bg-white shadow-2xs"
-                        : "border-gray-200 bg-white/70 hover:border-gray-300"
+                        ? "border-purple-600 bg-purple-50/80 shadow-xs"
+                        : "border-gray-200 bg-white hover:border-purple-300"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -637,11 +713,11 @@ const handleClearVideo = () => {
                         type="checkbox"
                         checked={checked}
                         onChange={() => handleTogglePackageCategory(pkg.id)}
-                        className="w-4 h-4 accent-black rounded cursor-pointer"
+                        className="w-4 h-4 accent-purple-600 rounded cursor-pointer"
                       />
                       <div className="truncate">
-                        <p className="text-sm font-medium text-gray-900 truncate">{pkg.title}</p>
-                        <p className="text-[11px] text-gray-500">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{pkg.title}</p>
+                        <p className="text-[11px] text-purple-700/80">
                           {pkg.gender} · {pkg.options?.length ?? 0} options
                         </p>
                       </div>
@@ -653,153 +729,177 @@ const handleClearVideo = () => {
           )}
         </div>
 
-        {/* Visibility & Display Flags */}
-        <div className="flex flex-wrap gap-8 items-center">
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-gray-700">Is New Arrivals :</label>
-            <input
-              type="checkbox"
-              {...register("isNewArrival")}
-              className="w-5 h-5 accent-black rounded cursor-pointer"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-gray-700">Hide Price :</label>
-            <input
-              type="checkbox"
-              {...register("hidePrice")}
-              className="w-5 h-5 accent-black rounded cursor-pointer"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-gray-700">Hide Product (Storefront) :</label>
-            <input
-              type="checkbox"
-              {...register("isHidden")}
-              className="w-5 h-5 accent-black rounded cursor-pointer"
-            />
-          </div>
-        </div>
-
-        {/* Packaging Custom Messages & Extra Price */}
-        <div className="border border-gray-200 rounded-2xl p-6 space-y-4 bg-gray-50/40">
+        {/* Packaging Custom Message Options & About Packaging */}
+        <div className="border border-amber-200/90 rounded-2xl p-5 sm:p-6 space-y-4 bg-gradient-to-br from-amber-50/60 via-orange-50/30 to-white">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2">
-              <MessageSquareText className="w-4 h-4 text-gray-800" />
-              <h3 className="text-base font-semibold text-gray-900">
-                Packaging Custom Message Options :
+              <MessageSquareText className="w-4 h-4 text-amber-700" />
+              <h3 className="text-base font-bold text-gray-900">
+                3. Packaging Custom Message Options :
               </h3>
             </div>
-            <span className="text-xs text-gray-500">
-              Controls whether front/back message inputs appear on the product page
+            <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-semibold text-amber-800">
+              Personalization &amp; Packaging Guide
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 items-end">
-            <div className="border border-gray-300 rounded-xl p-4">
-            <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
-              <input
-                type="checkbox"
-                {...register("allowFrontMessage")}
-                className="w-4 h-4 accent-black rounded cursor-pointer"
-              />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Front Side Message</p>
-                <p className="text-[11px] text-gray-500">Allow customer message on front</p>
-              </div>
-            </label>
-            <div className="mt-3">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Front side Message Title :</label>
-          <input
-            type="text"
-            {...register("frontMessageTitle")}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter Front side Message Title"
-          />
-          {errors.frontMessageTitle && <p className="text-xs text-red-500 mt-1">{errors.frontMessageTitle.message}</p>}
-        </div>
+          <div className="grid grid-cols-1 gap-4">
+            {/* Front Side Message */}
+            <div className="border border-amber-200/80 rounded-xl p-4 bg-white/90 space-y-3">
+              <label className="flex items-center gap-3 p-3 rounded-xl border border-amber-100 bg-amber-50/50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("allowFrontMessage")}
+                  className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Front Side Message</p>
+                  <p className="text-[11px] text-gray-500">Allow customer message on front</p>
+                </div>
+              </label>
+
+              {allowFrontMessage && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-amber-800 mb-1.5">
+                    Front Side Message Title :
+                  </label>
+                  <input
+                    type="text"
+                    {...register("frontMessageTitle")}
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    placeholder="Enter Front Side Message Title (e.g., Front Engraving)"
+                  />
+                  {errors.frontMessageTitle && (
+                    <p className="text-xs text-rose-600 mt-1">{errors.frontMessageTitle.message}</p>
+                  )}
+                </div>
+              )}
             </div>
-           
-            <div className="border border-gray-300 rounded-xl p-4">
-          <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
-              <input
-                type="checkbox"
-                {...register("allowBackMessage")}
-                className="w-4 h-4 accent-black rounded cursor-pointer"
-              />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Back Side Message</p>
-                <p className="text-[11px] text-gray-500">Allow customer message on back</p>
+
+            {/* Back Side Message */}
+            <div className="border border-orange-200/80 rounded-xl p-4 bg-white/90 space-y-3">
+              <label className="flex items-center gap-3 p-3 rounded-xl border border-orange-100 bg-orange-50/50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("allowBackMessage")}
+                  className="w-4 h-4 accent-orange-600 rounded cursor-pointer"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Back Side Message</p>
+                  <p className="text-[11px] text-gray-500">Allow customer message on back</p>
+                </div>
+              </label>
+
+              {allowBackMessage && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-orange-800 mb-1.5">
+                    Back Side Message Title :
+                  </label>
+                  <input
+                    type="text"
+                    {...register("backMessageTitle")}
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-orange-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    placeholder="Enter Back Side Message Title (e.g., Back Engraving)"
+                  />
+                  {errors.backMessageTitle && (
+                    <p className="text-xs text-rose-600 mt-1">{errors.backMessageTitle.message}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Additional Notes for Designer */}
+            <div className="border border-rose-200/80 rounded-xl p-4 bg-white/90 space-y-3">
+              <label className="flex items-center gap-3 p-3 rounded-xl border border-rose-100 bg-rose-50/50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("allowAdditionalNotes")}
+                  className="w-4 h-4 accent-rose-600 rounded cursor-pointer"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Additional Notes for Designer</p>
+                  <p className="text-[11px] text-gray-500">Allow additional note</p>
+                </div>
+              </label>
+
+              {allowAdditionalNotes && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-rose-800 mb-1.5">
+                    Additional Note Title :
+                  </label>
+                  <input
+                    type="text"
+                    {...register("additionalNotesTitle")}
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-rose-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    placeholder="Enter Additional Note Title (e.g., Special Instructions)"
+                  />
+                  {errors.additionalNotesTitle && (
+                    <p className="text-xs text-rose-600 mt-1">
+                      {errors.additionalNotesTitle.message}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Image Upload */}
+            <div className="border border-pink-200/80 rounded-xl p-4 bg-white/90 space-y-3">
+              <label className="flex items-center gap-3 p-3 rounded-xl border border-pink-100 bg-pink-50/50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  {...register("allowImageUpload")}
+                  className="w-4 h-4 accent-pink-600 rounded cursor-pointer"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Image Upload</p>
+                  <p className="text-[11px] text-gray-500">Allow image upload</p>
+                </div>
+              </label>
+
+              {allowImageUpload && (
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
+                    Upload Image Title :
+                  </label>
+                  <input
+                    type="text"
+                    {...register("uploadImageTitle")}
+                    className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                    placeholder="Enter Upload Image Title (e.g., Reference Photo)"
+                  />
+                  {errors.uploadImageTitle && (
+                    <p className="text-xs text-rose-600 mt-1">{errors.uploadImageTitle.message}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* About Packaging Description (Active when any personalization option is enabled) */}
+            {hasAnyCustomMessage && (
+              <div className="border border-amber-300 rounded-xl p-4 bg-amber-50/70 space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wide text-amber-900">
+                  About Packaging (Personalization Guide for Customers) :
+                </label>
+                <p className="text-[11px] text-amber-800/80">
+                  Explain how custom messages, engravings, or photo uploads work on packaging so customers know what to expect.
+                </p>
+                <textarea
+                  rows={3}
+                  {...register("aboutPackaging")}
+                  placeholder="e.g., Your custom message is printed on a luxury gift card or engraved cleanly inside the keepsake box..."
+                  className="w-full px-4 py-2.5 text-sm bg-white border border-amber-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                {(errors as any).aboutPackaging && (
+                  <p className="text-xs text-rose-600">
+                    {(errors as any).aboutPackaging.message}
+                  </p>
+                )}
               </div>
-            </label>
-            <div className="mt-3">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Back side Message Title :</label>
-          <input
-            type="text"
-            {...register("backMessageTitle")}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter Back side Message Title"
-          />
-          {errors.backMessageTitle && <p className="text-xs text-red-500 mt-1">{errors.backMessageTitle.message}</p>}
-        </div>
+            )}
 
-          </div>
-           
-          <div className="border border-gray-300 rounded-xl p-4">
-           <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
-              <input
-                type="checkbox"
-                {...register("allowAdditionalNotes")}
-                className="w-4 h-4 accent-black rounded cursor-pointer"
-              />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Additional Notes for Designer</p>
-                <p className="text-[11px] text-gray-500">Allow additional note</p>
-              </div>
-            </label>
-
-            <div className="mt-3">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Additional Note Title :</label>
-          <input
-            type="text"
-            {...register("additionalNotesTitle")}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter Additional Note Title"
-          />
-          {errors.additionalNotesTitle && <p className="text-xs text-red-500 mt-1">{errors.additionalNotesTitle.message}</p>}
-        </div>
-
-           </div>
-
-           <div className="border border-gray-300 rounded-xl p-4">
-           <label className="flex items-center gap-3 p-3.5 rounded-xl border border-gray-200 bg-white cursor-pointer">
-              <input
-                type="checkbox"
-                {...register("allowImageUpload")}
-                className="w-4 h-4 accent-black rounded cursor-pointer"
-              />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Image Upload</p>
-                <p className="text-[11px] text-gray-500">Allow image upload</p>
-              </div>
-            </label>
-
-            <div className="mt-3">
-          <label className="block text-sm font-medium text-gray-700 mb-2">Upload Image Title :</label>
-          <input
-            type="text"
-            {...register("uploadImageTitle")}
-            className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-black"
-            placeholder="Enter Upload Image Title"
-          />
-          {errors.uploadImageTitle && <p className="text-xs text-red-500 mt-1">{errors.uploadImageTitle.message}</p>}
-        </div>
-           </div>
-
-           
-
+            {/* Custom Message Extra Price */}
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">
+              <label className="block text-xs font-semibold text-gray-800 mb-1.5">
                 Custom Message Extra Price (Rs) :
               </label>
               <input
@@ -809,27 +909,30 @@ const handleClearVideo = () => {
                 disabled={!hasAnyCustomMessage}
                 {...register("customMessagePrice")}
                 placeholder="0.00"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-gray-300 rounded-xl text-gray-900 disabled:bg-gray-100 disabled:text-gray-400"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-amber-200 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-gray-100 disabled:text-gray-400"
               />
             </div>
           </div>
         </div>
 
         {/* Select Items Color Section */}
-        <div className="border border-gray-200 rounded-2xl p-6 space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold text-gray-900">Select Items Color :</h3>
+        <div className="border border-emerald-200/90 rounded-2xl p-5 sm:p-6 space-y-4 bg-gradient-to-br from-emerald-50/40 to-white">
+          <div className="flex justify-between items-center flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Palette className="w-4 h-4 text-emerald-700" />
+              <h3 className="text-lg font-bold text-gray-900">4. Select Items Color :</h3>
+            </div>
             <button
               type="button"
               onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-black text-white text-sm font-medium rounded-xl hover:bg-gray-800 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4" /> Add new
             </button>
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
-          {(Array.isArray(masterColors) ? masterColors : []).map((col) => {
+            {(Array.isArray(masterColors) ? masterColors : []).map((col) => {
               const isSelected = selectedColors.some((sc) => sc.colorId === col.id);
               return (
                 <button
@@ -838,12 +941,12 @@ const handleClearVideo = () => {
                   onClick={() => handleSelectColor(col)}
                   className={`flex items-center gap-2 px-3 py-2 border rounded-xl transition-all cursor-pointer ${
                     isSelected
-                      ? "border-black bg-gray-100 opacity-60"
-                      : "border-gray-300 bg-white hover:border-gray-400"
+                      ? "border-emerald-600 bg-emerald-100/70 opacity-75"
+                      : "border-gray-300 bg-white hover:border-emerald-400"
                   }`}
                 >
                   <span
-                    className="w-4 h-4 rounded-full border border-gray-300 shadow-sm"
+                    className="w-4 h-4 rounded-full border border-gray-300 shadow-xs"
                     style={{ backgroundColor: col.colorCode }}
                   />
                   <span className="font-medium text-sm text-gray-900">{col.colorName}</span>
@@ -852,28 +955,30 @@ const handleClearVideo = () => {
             })}
           </div>
 
-          <div className="border-t border-gray-200 pt-4 mt-4">
-            <p className="text-xs font-medium text-gray-500 mb-2">Selected Color Variants:</p>
+          <div className="border-t border-emerald-100 pt-4 mt-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800 mb-2">
+              Selected Color Variants:
+            </p>
             <div className="flex flex-wrap gap-3">
               {selectedColors.map((col, idx) => (
                 <div
                   key={col.colorId}
-                  className="flex items-center gap-2 px-3 py-1.5 border border-gray-300 rounded-xl bg-gray-50"
+                  className="flex items-center gap-2 px-3 py-1.5 border border-emerald-200 rounded-xl bg-white"
                 >
                   <span
-                    className="w-4 h-4 rounded-full border border-gray-300 shadow-sm"
+                    className="w-4 h-4 rounded-full border border-gray-300 shadow-xs"
                     style={{ backgroundColor: col.colorCode }}
                   />
                   <span className="font-medium text-sm text-gray-900">{col.colorName}</span>
                   {col.isPrimaryColor && (
-                    <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded">
+                    <span className="text-[10px] bg-emerald-600 text-white font-semibold px-1.5 py-0.5 rounded">
                       Primary
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={() => handleRemoveColor(idx)}
-                    className="text-gray-500 hover:text-red-600 cursor-pointer"
+                    className="text-gray-400 hover:text-rose-600 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -883,23 +988,23 @@ const handleClearVideo = () => {
           </div>
         </div>
 
-        {/* Dynamic Color Tab: Color Images + Multiple Sizes */}
+        {/* Dynamic Color Tab: Color Images + Multiple Sizes + Video */}
         {selectedColors.length === 0 ? (
-          <div className="border border-dashed border-gray-300 rounded-2xl p-8 text-center text-gray-400 bg-gray-50">
+          <div className="border border-dashed border-emerald-300 rounded-2xl p-8 text-center text-gray-500 bg-emerald-50/30">
             Please select at least one color above to add color images and size variants.
           </div>
         ) : (
-          <div className="space-y-6 border border-gray-200 rounded-2xl p-6">
+          <div className="space-y-6 border border-emerald-200/80 rounded-2xl p-5 sm:p-6 bg-white">
             <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
               {selectedColors.map((col, idx) => (
                 <button
                   key={col.colorId}
                   type="button"
                   onClick={() => setActiveTabIdx(idx)}
-                  className={`px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                     activeTabIdx === idx
-                      ? "bg-black text-white shadow-md"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "bg-gray-100 text-gray-700 hover:bg-emerald-50"
                   }`}
                 >
                   {col.colorName} ({col.sizes.length} sizes · {col.files.length} imgs)
@@ -914,23 +1019,23 @@ const handleClearVideo = () => {
                     type="checkbox"
                     checked={activeColor.isPrimaryColor}
                     onChange={(e) => handleSetPrimaryColor(e.target.checked)}
-                    className="w-5 h-5 accent-black rounded cursor-pointer"
+                    className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
                     id={`primary-color-${activeTabIdx}`}
                   />
                   <label
                     htmlFor={`primary-color-${activeTabIdx}`}
-                    className="text-sm font-medium text-gray-700 cursor-pointer"
+                    className="text-sm font-semibold text-gray-800 cursor-pointer"
                   >
                     Set {activeColor.colorName} as Primary Color Variant
                   </label>
                 </div>
 
                 {/* Multiple Sizes Under This Color */}
-                <div className="border border-gray-200 rounded-2xl p-5 space-y-4 bg-gray-50/40">
-                  <div className="flex items-center justify-between">
+                <div className="border border-indigo-100 rounded-2xl p-5 space-y-4 bg-indigo-50/25">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div>
-                      <h4 className="text-base font-semibold text-gray-900">
-                        {activeColor.colorName} — Sizes & Pricing
+                      <h4 className="text-base font-bold text-gray-900">
+                        {activeColor.colorName} — Sizes &amp; Pricing
                       </h4>
                       <p className="text-xs text-gray-500">
                         Add multiple sizes (e.g., 6, 7, 8 or S, M, L) with individual SKU, stock, and price.
@@ -939,7 +1044,7 @@ const handleClearVideo = () => {
                     <button
                       type="button"
                       onClick={handleAddSizeRow}
-                      className="flex items-center gap-1.5 px-3.5 py-2 bg-black text-white text-xs font-medium rounded-xl hover:bg-gray-800 transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition-all cursor-pointer"
                     >
                       <Plus className="w-4 h-4" /> Add Size
                     </button>
@@ -949,10 +1054,10 @@ const handleClearVideo = () => {
                     {activeColor.sizes.map((sizeRow, sIdx) => (
                       <div
                         key={sizeRow.id}
-                        className="p-4 bg-white border border-gray-200 rounded-2xl space-y-4 shadow-2xs"
+                        className="p-4 bg-white border border-indigo-100 rounded-2xl space-y-4 shadow-2xs"
                       >
                         <div className="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700">
+                          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                             Size #{sIdx + 1}
                           </span>
                           <div className="flex items-center gap-4">
@@ -964,7 +1069,7 @@ const handleClearVideo = () => {
                                 onChange={() =>
                                   handleSizeFieldChange(sIdx, "isPrimary", true)
                                 }
-                                className="accent-black cursor-pointer"
+                                className="accent-indigo-600 cursor-pointer"
                               />
                               Default Size
                             </label>
@@ -972,7 +1077,7 @@ const handleClearVideo = () => {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveSizeRow(sIdx)}
-                                className="text-red-500 hover:text-red-700 cursor-pointer"
+                                className="text-rose-500 hover:text-rose-700 cursor-pointer"
                                 title="Remove size"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1100,9 +1205,9 @@ const handleClearVideo = () => {
                 </div>
 
                 {/* Color-Level Images Dropzone */}
-                <div className="border border-gray-200 rounded-2xl p-6 space-y-6">
+                <div className="border border-sky-200/80 rounded-2xl p-6 space-y-6 bg-sky-50/20">
                   <div className="text-center">
-                    <p className="font-semibold text-gray-900">
+                    <p className="font-bold text-gray-900">
                       {activeColor.colorName} Color Product Images
                     </p>
                     <p className="text-xs text-gray-500">
@@ -1110,13 +1215,13 @@ const handleClearVideo = () => {
                     </p>
                   </div>
 
-                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-200 rounded-2xl p-8 bg-sky-50/50 hover:bg-sky-50 transition-all cursor-pointer">
-                    <Upload className="w-8 h-8 text-sky-500 mb-2" />
-                    <span className="text-sm font-semibold text-sky-600">
+                  <label className="flex flex-col items-center justify-center border-2 border-dashed border-sky-300 rounded-2xl p-8 bg-sky-50/70 hover:bg-sky-100/60 transition-all cursor-pointer">
+                    <Upload className="w-8 h-8 text-sky-600 mb-2" />
+                    <span className="text-sm font-semibold text-sky-700">
                       Click To Upload{" "}
                       <span className="font-normal text-gray-600">or drag and drop</span>
                     </span>
-                    <span className="text-xs text-gray-400 mt-1">Maximum file size: 5MB</span>
+                    <span className="text-xs text-gray-500 mt-1">Maximum file size: 5MB</span>
                     <input
                       type="file"
                       multiple
@@ -1130,7 +1235,7 @@ const handleClearVideo = () => {
                     {activeColor.files.map((fileObj, fIdx) => (
                       <div
                         key={fIdx}
-                        className="flex items-center justify-between p-3 border border-gray-200 rounded-xl bg-white shadow-sm"
+                        className="flex items-center justify-between p-3 border border-sky-100 rounded-xl bg-white shadow-2xs"
                       >
                         <div className="flex items-center gap-4">
                           <img
@@ -1155,14 +1260,14 @@ const handleClearVideo = () => {
                               name={`primary-img-${activeTabIdx}`}
                               checked={fileObj.isPrimary}
                               onChange={() => handleSetPrimaryImage(fIdx)}
-                              className="accent-black cursor-pointer"
+                              className="accent-sky-600 cursor-pointer"
                             />
                             Main Color Image
                           </label>
                           <button
                             type="button"
                             onClick={() => handleRemoveFile(fIdx)}
-                            className="text-red-500 hover:text-red-700 cursor-pointer"
+                            className="text-rose-500 hover:text-rose-700 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1170,53 +1275,55 @@ const handleClearVideo = () => {
                       </div>
                     ))}
                   </div>
-                  {/* Product Video (Optional, 9:16 supported) */}
-<div className="border border-gray-200 rounded-2xl p-6 space-y-3 bg-gray-50/40">
-  <div className="flex items-center justify-between flex-wrap gap-2">
-    <div>
-      <h3 className="text-base font-semibold text-gray-900">Product Video :</h3>
-      <p className="text-xs text-gray-500">
-        Optional promotional video (9:16 vertical recommended). Uploaded to S3 on submit.
-      </p>
-    </div>
-    {videoFile && (
-      <button
-        type="button"
-        onClick={handleClearVideo}
-        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 cursor-pointer"
-      >
-        <X className="w-3.5 h-3.5" />
-        Remove Video
-      </button>
-    )}
-  </div>
 
-  <label className="flex flex-col items-center justify-center gap-2 px-4 py-6 bg-white border border-dashed border-gray-300 hover:border-black rounded-xl text-xs text-gray-700 cursor-pointer transition-colors">
-    <Upload className="w-4 h-4 text-gray-700" />
-    <span className="font-medium text-gray-900">
-      {videoFile ? videoFile.name : "Click to select a video file (MP4, WebM, MOV)"}
-    </span>
-    <span className="text-[11px] text-gray-500">Max size: 50MB</span>
-    <input
-      type="file"
-      accept="video/*"
-      onChange={handleVideoSelect}
-      className="hidden"
-    />
-  </label>
+                  {/* Product Video */}
+                  <div className="border border-sky-200/80 rounded-2xl p-6 space-y-3 bg-white/90">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">Product Video :</h3>
+                        <p className="text-xs text-gray-500">
+                          Optional promotional video (9:16 vertical recommended). Uploaded to S3 on submit.
+                        </p>
+                      </div>
+                      {videoFile && (
+                        <button
+                          type="button"
+                          onClick={handleClearVideo}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          Remove Video
+                        </button>
+                      )}
+                    </div>
+                    <label className="flex flex-col items-center justify-center gap-2 px-4 py-6 bg-sky-50/40 border border-dashed border-sky-300 hover:border-sky-500 rounded-xl text-xs text-gray-700 cursor-pointer transition-colors">
+                      <Upload className="w-4 h-4 text-sky-600" />
+                      <span className="font-medium text-gray-900">
+                        {videoFile
+                          ? videoFile.name
+                          : "Click to select a video file (MP4, WebM, MOV)"}
+                      </span>
+                      <span className="text-[11px] text-gray-500">Max size: 50MB</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        onChange={handleVideoSelect}
+                        className="hidden"
+                      />
+                    </label>
 
-  {videoPreviewUrl && (
-    <div className="pt-2 flex justify-center">
-      <video
-        src={videoPreviewUrl}
-        controls
-        playsInline
-        preload="metadata"
-        className="aspect-[9/16] max-h-80 rounded-xl bg-black border border-gray-200 shadow-xs"
-      />
-    </div>
-  )}
-</div>
+                    {videoPreviewUrl && (
+                      <div className="pt-2 flex justify-center">
+                        <video
+                          src={videoPreviewUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="aspect-[9/16] max-h-80 rounded-xl bg-black border border-gray-200 shadow-xs"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -1228,7 +1335,7 @@ const handleClearVideo = () => {
           <button
             type="submit"
             disabled={isLoading || isUploading}
-            className="px-8 py-3.5 bg-black hover:bg-gray-800 text-white font-medium rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+            className="px-8 py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
           >
             {isLoading || isUploading ? "Creating Product..." : "Create Product"}
           </button>
@@ -1238,7 +1345,7 @@ const handleClearVideo = () => {
       {/* Popup Modal for Adding New Master Color */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md space-y-6 shadow-xl">
+          <div className="bg-white rounded-3xl p-6 w-full max-w-md space-y-6 shadow-xl border border-indigo-100">
             <div className="flex justify-between items-center border-b border-gray-200 pb-4">
               <h3 className="text-lg font-bold text-gray-900">Add New Master Color</h3>
               <button
@@ -1260,7 +1367,7 @@ const handleClearVideo = () => {
                   value={newColorName}
                   onChange={(e) => setNewColorName(e.target.value)}
                   placeholder="e.g. Rose Gold"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-black"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -1293,7 +1400,7 @@ const handleClearVideo = () => {
                 <button
                   type="submit"
                   disabled={isCreatingColor}
-                  className="px-5 py-2.5 bg-black text-white font-medium rounded-xl hover:bg-gray-800 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
                 >
                   {isCreatingColor ? "Saving..." : "Save Color"}
                 </button>

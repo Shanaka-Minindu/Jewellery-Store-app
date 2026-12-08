@@ -8,10 +8,15 @@ import { useAuthStore } from '@/store/useAuthStore';
 const AccountPage = () => {
   const router = useRouter();
   const token = useAuthStore((state) => state.token);
+  const role = useAuthStore((state) => state.role);
+  const email = useAuthStore((state) => state.email);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
 
+  const {removePersistedAuth} = useAuthStore();
+
   useEffect(() => {
-    if (hasHydrated && !token) {
+    if (hasHydrated && !token || !role || !email) {
+      removePersistedAuth();
       router.replace('/sign-in');
     }
   }, [hasHydrated, token, router]);
@@ -24,7 +29,7 @@ const AccountPage = () => {
     );
   }
 
-  if (!token) {
+  if (!token || !role || !email) {
     return null;
   }
 

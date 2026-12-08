@@ -29,6 +29,26 @@ export const productService = {
 
     return uploadUrl.split('?')[0];
   },
+  getCustomizationPresignedUrl: async (fileName: string, fileType: string): Promise<string> => {
+    const response = await apiClient.get<{ uploadUrl: string }>("/checkout/presigned-url", {
+      params: { fileName, fileType },
+    });
+    return response.data.uploadUrl;
+  },
+  
+  uploadCustomizationImageToS3: async (file: File): Promise<string> => {
+    const contentType = file.type || "image/png";
+    const uploadUrl = await productService.getCustomizationPresignedUrl(file.name, contentType);
+  
+    await axios.put(uploadUrl, file, {
+      headers: {
+        "Content-Type": contentType,
+      },
+      withCredentials: false,
+    });
+  
+    return uploadUrl.split("?")[0];
+  },
 
   createProduct: async (data: ProductReqDto): Promise<{ id: number; message: string }> => {
     const response = await apiClient.post("admin/product", data);
@@ -68,13 +88,38 @@ export const productService = {
 
   getRandom10Products: async (
     gender: "MALE" | "FEMALE" | "UNISEX",
-    categoryId?: number | null
+    categoryId?: number | null,
+    excludeProductId?: number | null
   ): Promise<AllProductResDto[]> => {
-    const params: { gender: string; categoryId?: number } = { gender };
+    const params: { gender: string; categoryId?: number; excludeProductId?: number } = {
+      gender,
+    };
     if (categoryId !== undefined && categoryId !== null && !Number.isNaN(categoryId)) {
       params.categoryId = categoryId;
     }
-    const response = await apiClient.get<AllProductResDto[]>("/products/random", { params });
-    return response.data;
+    if (
+      excludeProductId !== undefined &&
+      excludeProductId !== null &&
+      !Number.isNaN(excludeProductId)
+    ) {
+      params.excludeProductId = excludeProductId;
+    }
+  
+    const response = await apiClient.get<
+      | AllProductResDto[]
+      | { content?: AllProductResDto[]; data?: AllProductResDto[]; products?: AllProductResDto[] }
+    >("/products/random", { params });
+  
+    const payload = response.data;
+    if (Array.isArray(payload)) {
+      return payload;
+    }
+    if (payload && typeof payload === "object") {
+      if (Array.isArray(payload.data)) return payload.data;
+      if (Array.isArray(payload.content)) return payload.content;
+      if (Array.isArray(payload.products)) return payload.products;
+    }
+  
+    return [];
   },
 };

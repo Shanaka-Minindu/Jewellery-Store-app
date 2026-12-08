@@ -21,7 +21,7 @@ export const NavDrawer: React.FC = () => {
 
   const [categories, setCategories] = useState<CategoryResDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-
+  const safeCategories = Array.isArray(categories) ? categories : [];
   // Fetch categories when drawer opens
   useEffect(() => {
     if (isNavOpen) {
@@ -29,7 +29,7 @@ export const NavDrawer: React.FC = () => {
         setIsLoading(true);
         try {
           const data = await categoryService.fetchCategories();
-          setCategories(data);
+  setCategories(Array.isArray(data) ? data : []);
         } catch (error) {
           console.error('Failed to load categories', error);
         } finally {
@@ -41,10 +41,10 @@ export const NavDrawer: React.FC = () => {
   }, [isNavOpen]);
 
   // Filter subcategories by gender matching your backend data structure
-  const menCategories = categories.filter(
+  const menCategories = safeCategories.filter(
     (cat) => cat.gender === 'MALE' || cat.gender === 'UNISEX'
   );
-  const womenCategories = categories.filter(
+  const womenCategories = safeCategories.filter(
     (cat) => cat.gender === 'FEMALE' || cat.gender === 'UNISEX'
   );
 

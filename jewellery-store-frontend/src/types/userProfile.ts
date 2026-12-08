@@ -51,6 +51,9 @@ export interface UserProfileData {
     orderId: number;
     orderStatus: string;
     paymentStatus: string;
+    discountCode?: string | null;
+    originalSubtotal?: number;
+    discountAmount?: number;
     deliveryFee: number;
     totalAmount: number;
     createdAt: string;

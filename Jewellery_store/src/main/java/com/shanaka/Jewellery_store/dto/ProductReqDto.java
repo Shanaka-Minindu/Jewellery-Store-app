@@ -3,9 +3,7 @@ package com.shanaka.Jewellery_store.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shanaka.Jewellery_store.model.Gender;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,8 +14,10 @@ import java.util.List;
 @Setter
 public class ProductReqDto {
     @NotBlank(message = "Product title is required")
+    @Size(max = 150, message = "Product title must be 150 characters or fewer")
     private String title;
 
+    @Size(max = 5000, message = "Product description is too long")
     private String description;
 
     private String videoUrl;
@@ -36,6 +36,7 @@ public class ProductReqDto {
     @JsonProperty("allowBackMessage")
     private boolean allowBackMessage;
 
+    @PositiveOrZero(message = "Custom message price must be 0 or greater")
     @JsonProperty("customMessagePrice")
     private BigDecimal customMessagePrice;
 
@@ -45,10 +46,20 @@ public class ProductReqDto {
     @JsonProperty("allowAdditionalNotes")
     private boolean allowAdditionalNotes;
 
+    @Size(max = 150, message = "Front message title must be 150 characters or fewer")
     private String frontMessageTitle;
+
+    @Size(max = 150, message = "Back message title must be 150 characters or fewer")
     private String backMessageTitle;
+
+    @Size(max = 150, message = "Upload image title must be 150 characters or fewer")
     private String uploadImageTitle;
+
+    @Size(max = 150, message = "Additional notes title must be 150 characters or fewer")
     private String additionalNotesTitle;
+
+    @Size(max = 2000, message = "About packaging must be 2000 characters or fewer")
+    private String aboutPackaging;
 
     @JsonProperty("isNewArrival")
     private boolean newArrival;
@@ -62,4 +73,30 @@ public class ProductReqDto {
     @NotEmpty(message = "At least one product color variant is required")
     @Valid
     private List<ProductColorReqDto> colors;
+
+    @AssertTrue(message = "Front side message title is required when front side message is enabled")
+    public boolean isFrontTitleValid() {
+        return !allowFrontMessage || (frontMessageTitle != null && !frontMessageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Back side message title is required when back side message is enabled")
+    public boolean isBackTitleValid() {
+        return !allowBackMessage || (backMessageTitle != null && !backMessageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Upload image title is required when image upload is enabled")
+    public boolean isUploadImageTitleValid() {
+        return !allowImageUpload || (uploadImageTitle != null && !uploadImageTitle.isBlank());
+    }
+
+    @AssertTrue(message = "Additional notes title is required when additional notes is enabled")
+    public boolean isAdditionalNotesTitleValid() {
+        return !allowAdditionalNotes || (additionalNotesTitle != null && !additionalNotesTitle.isBlank());
+    }
+
+    @AssertTrue(message = "About packaging description is required when any personalization option is enabled")
+    public boolean isAboutPackagingValid() {
+        boolean anyPersonalization = allowFrontMessage || allowBackMessage || allowImageUpload || allowAdditionalNotes;
+        return !anyPersonalization || (aboutPackaging != null && !aboutPackaging.isBlank());
+    }
 }

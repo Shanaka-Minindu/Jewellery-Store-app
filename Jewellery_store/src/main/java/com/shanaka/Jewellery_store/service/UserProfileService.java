@@ -85,20 +85,40 @@ public class UserProfileService {
         List<Order> orders = orderRepo.findByUserIdOrderByCreatedAtDesc(userId);
 
         return orders.stream()
-                .map(order -> UserOrderHistoryDto.builder()
-                        .orderId(order.getId())
-                        .orderStatus(order.getOrderStatus())
-                        .paymentStatus(order.getPaymentStatus())
-                        .deliveryFee(order.getDeliveryFee())
-                        .totalAmount(order.getTotalAmount())
-                        .createdAt(order.getCreatedAt())
-                        .items(order.getOrderItems().stream()
-                                .map(this::toOrderItemDto)
-                                .toList())
-                        .build())
+                .map(order -> {
+                    List<UserOrderItemDto> itemDtos = order.getOrderItems().stream()
+                            .map(this::toOrderItemDto)
+                            .toList();
+
+                    BigDecimal originalSubtotal = order.getOrderItems().stream()
+                            .map(item -> {
+                                BigDecimal unit = item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO;
+                                int qty = item.getQuantity() != null ? item.getQuantity() : 0;
+                                return unit.multiply(BigDecimal.valueOf(qty));
+                            })
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    BigDecimal deliveryFee = order.getDeliveryFee() != null ? order.getDeliveryFee() : BigDecimal.ZERO;
+                    BigDecimal totalAmount = order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO;
+
+                    BigDecimal fullBeforeDiscount = originalSubtotal.add(deliveryFee);
+                    BigDecimal discountAmount = fullBeforeDiscount.subtract(totalAmount).max(BigDecimal.ZERO);
+
+                    return UserOrderHistoryDto.builder()
+                            .orderId(order.getId())
+                            .orderStatus(order.getOrderStatus())
+                            .paymentStatus(order.getPaymentStatus())
+                            .discountCode(order.getDiscountCode())
+                            .originalSubtotal(originalSubtotal)
+                            .discountAmount(discountAmount)
+                            .deliveryFee(deliveryFee)
+                            .totalAmount(totalAmount)
+                            .createdAt(order.getCreatedAt())
+                            .items(itemDtos)
+                            .build();
+                })
                 .toList();
     }
-
     private User findUser(Long userId) {
         return userRepo.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
@@ -165,7 +185,7 @@ public class UserProfileService {
                 .id(item.getId())
                 .productId(product != null ? product.getId() : null)
                 .title(product != null ? resolveTitle(product) : "Jewellery Item")
-                .imageUrl(product != null ? resolveImage(product) : null)
+                .imageUrl(resolveImage(product, item))
                 .variantColor(item.getVariantColor())
                 .variantSize(item.getVariantSize())
                 .quantity(item.getQuantity())
@@ -195,19 +215,66 @@ public class UserProfileService {
         return "Product #" + product.getId();
     }
 
-    private String resolveImage(Product product) {
-        try {
-            Object val = product.getClass().getMethod("getImages").invoke(product);
-            if (val instanceof List<?> list && !list.isEmpty()) {
-                Object first = list.get(0);
-                if (first instanceof String s) return s;
-                if (first != null) {
-                    Object url = first.getClass().getMethod("getImageUrl").invoke(first);
-                    if (url != null) return url.toString();
+    private String resolveImage(Product product, OrderItem item) {
+        if (product == null || product.getVariants() == null || product.getVariants().isEmpty()) {
+            return null;
+        }
+
+        String targetColor = item != null && item.getVariantColor() != null
+                ? item.getVariantColor().trim()
+                : null;
+
+        // 1. Try matching the exact color variant ordered by the user
+        if (targetColor != null && !targetColor.isBlank()) {
+            for (ProductColorVariant variant : product.getVariants()) {
+                String variantColorName = (variant.getColor() != null && variant.getColor().getColorName() != null)
+                        ? variant.getColor().getColorName().trim()
+                        : null;
+
+                if (variantColorName != null && variantColorName.equalsIgnoreCase(targetColor)) {
+                    String img = extractPrimaryOrFirstImage(variant);
+                    if (img != null) {
+                        return img;
+                    }
                 }
             }
-        } catch (Exception ignored) {
         }
+
+        // 2. Fallback to primary color variant, then any variant with an image
+        for (ProductColorVariant variant : product.getVariants()) {
+            if (variant.isPrimary()) {
+                String img = extractPrimaryOrFirstImage(variant);
+                if (img != null) {
+                    return img;
+                }
+            }
+        }
+
+        for (ProductColorVariant variant : product.getVariants()) {
+            String img = extractPrimaryOrFirstImage(variant);
+            if (img != null) {
+                return img;
+            }
+        }
+
         return null;
+    }
+
+    private String extractPrimaryOrFirstImage(ProductColorVariant variant) {
+        List<ProductImage> images = variant.getImages();
+        if (images == null || images.isEmpty()) {
+            return null;
+        }
+
+        return images.stream()
+                .filter(ProductImage::isPrimary)
+                .map(ProductImage::getImageUrl)
+                .filter(url -> url != null && !url.isBlank())
+                .findFirst()
+                .orElseGet(() -> images.stream()
+                        .map(ProductImage::getImageUrl)
+                        .filter(url -> url != null && !url.isBlank())
+                        .findFirst()
+                        .orElse(null));
     }
 }

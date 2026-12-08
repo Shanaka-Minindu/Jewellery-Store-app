@@ -5,6 +5,9 @@ import com.shanaka.Jewellery_store.model.*;
 import com.shanaka.Jewellery_store.repo.*;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +33,46 @@ public class CheckoutService {
     private final OtherBillAddressRepo otherBillAddressRepo;
     private final DiscountRepo discountRepo;
     private final OrderRepo orderRepo;
+
+    @Transactional(readOnly = true)
+    public DeliveryInfoDto getSavedDeliveryInfo() {
+        User currentUser = getAuthenticatedUserOrNull();
+        if (currentUser == null) {
+            return null;
+        }
+
+        return deliveryInfoRepo.findFirstByUserIdOrderByIdDesc(currentUser.getId())
+                .map(info -> DeliveryInfoDto.builder()
+                        .firstName(info.getFirstName())
+                        .lastName(info.getLastName())
+                        .address(info.getAddress())
+                        .addressLine2(info.getAddressLine2())
+                        .city(info.getCity())
+                        .postalCode(info.getPostalCode())
+                        .phone(info.getPhone())
+                        .build())
+                .orElseGet(() -> DeliveryInfoDto.builder()
+                        .firstName(currentUser.getFirstName())
+                        .lastName(currentUser.getLastName())
+                        .phone(currentUser.getPhone())
+                        .build());
+    }
+
+    @Transactional
+    public void saveOrUpdateDeliveryInfo(User user, CheckoutOrderReqDto req) {
+        DeliveryInfo deliveryInfo = deliveryInfoRepo.findFirstByUserIdOrderByIdDesc(user.getId())
+                .orElseGet(() -> DeliveryInfo.builder().user(user).build());
+
+        deliveryInfo.setFirstName(req.getFirstName().trim());
+        deliveryInfo.setLastName(req.getLastName().trim());
+        deliveryInfo.setAddress(req.getAddress().trim());
+        deliveryInfo.setAddressLine2(blankToNull(req.getAddressLine2()));
+        deliveryInfo.setCity(req.getCity().trim());
+        deliveryInfo.setPostalCode(blankToNull(req.getPostalCode()));
+        deliveryInfo.setPhone(req.getPhone().trim());
+
+        deliveryInfoRepo.save(deliveryInfo);
+    }
 
     @Transactional(readOnly = true)
     public List<RevalidatedCartItemDto> revalidateCartItems(List<Long> sizeVariantIds) {
@@ -101,24 +144,13 @@ public class CheckoutService {
             throw new IllegalArgumentException("Cart items cannot be empty");
         }
 
-        // User currentUser = getAuthenticatedUserOrNull();
-        User currentUser = null;
+        User currentUser = getAuthenticatedUserOrNull();
 
         if (req.isSaveForNextTime()) {
             if (currentUser == null) {
                 throw new IllegalStateException("Please sign in to save delivery information for next time");
             }
-            DeliveryInfo deliveryInfo = DeliveryInfo.builder()
-                    .user(currentUser)
-                    .firstName(req.getFirstName().trim())
-                    .lastName(req.getLastName().trim())
-                    .address(req.getAddress().trim())
-                    .addressLine2(blankToNull(req.getAddressLine2()))
-                    .city(req.getCity().trim())
-                    .postalCode(blankToNull(req.getPostalCode()))
-                    .phone(req.getPhone().trim())
-                    .build();
-            deliveryInfoRepo.save(deliveryInfo);
+            saveOrUpdateDeliveryInfo(currentUser, req);
         }
 
         OtherBillAddress savedBillingAddress = null;
@@ -135,12 +167,17 @@ public class CheckoutService {
                     .build());
         }
 
+        String resolvedOrderEmail = blankToNull(req.getEmail());
+        if (resolvedOrderEmail == null && currentUser != null) {
+            resolvedOrderEmail = currentUser.getEmail();
+        }
+
         BigDecimal subtotal = BigDecimal.ZERO;
         int totalItemQuantity = 0;
 
         Order order = Order.builder()
                 .user(currentUser)
-                .email(blankToNull(req.getEmail()))
+                .email(resolvedOrderEmail)
                 .firstName(req.getFirstName().trim())
                 .lastName(req.getLastName().trim())
                 .address(req.getAddress().trim())
@@ -171,6 +208,10 @@ public class CheckoutService {
             if (availableQty < qty) {
                 throw new IllegalStateException("Insufficient stock for " + product.getTitle());
             }
+
+            // Deduct ordered quantity from ProductSizeVariant stock
+            sizeVariant.setQuantity(availableQty - qty);
+            productSizeVariantRepo.save(sizeVariant);
 
             BigDecimal baseUnitPrice = (sizeVariant.getSalePrice() != null
                     && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
@@ -226,7 +267,8 @@ public class CheckoutService {
 
         BigDecimal discountAmount = BigDecimal.ZERO;
         if (req.getDiscountCode() != null && !req.getDiscountCode().isBlank()) {
-            DiscountCode discount = discountRepo.findByDiscountCodeIgnoreCase(req.getDiscountCode().trim())
+            String codeTrimmed = req.getDiscountCode().trim();
+            DiscountCode discount = discountRepo.findByDiscountCodeIgnoreCase(codeTrimmed)
                     .orElseThrow(() -> new IllegalArgumentException("Invalid discount code"));
 
             if (discount.getExpDate() == null || !LocalDateTime.now().isBefore(discount.getExpDate())) {
@@ -236,6 +278,8 @@ public class CheckoutService {
             discountAmount = subtotal
                     .multiply(discount.getPercentage())
                     .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+            order.setDiscountCode(discount.getDiscountCode());
         }
 
         BigDecimal deliveryFee = totalItemQuantity == 0
@@ -260,6 +304,29 @@ public class CheckoutService {
                 .totalAmount(savedOrder.getTotalAmount())
                 .message("Order created with PENDING status")
                 .build();
+    }
+
+    private User getAuthenticatedUserOrNull() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {
+            return null;
+        }
+
+        String email = null;
+        Object principal = auth.getPrincipal();
+        if (principal instanceof UserPrincipal userPrincipal) {
+            email = userPrincipal.getUser().getEmail();
+        } else if (principal instanceof UserDetails userDetails) {
+            email = userDetails.getUsername();
+        } else if (principal instanceof String str && !"anonymousUser".equalsIgnoreCase(str)) {
+            email = str;
+        }
+
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+
+        return userRepo.findByEmail(email);
     }
 
     private String blankToNull(String value) {

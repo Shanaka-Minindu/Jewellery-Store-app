@@ -32,6 +32,8 @@ public class DetailedProductView {
     @JsonProperty("customMessagePrice")
     private BigDecimal customMessagePrice;
 
+    private String aboutPackaging;
+
     @JsonProperty("allowImageUpload")
     private boolean allowImageUpload;
 

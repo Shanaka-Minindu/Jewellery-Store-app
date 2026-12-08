@@ -42,6 +42,7 @@ export interface ProductReqDto {
   productFor: Gender;
   isNewArrival: boolean;
   hidePrice: boolean;
+  aboutPackaging?: string;
   isHidden: boolean;
   allowFrontMessage: boolean;
   allowBackMessage: boolean;
@@ -66,6 +67,7 @@ export interface ProductFormValues {
   isNewArrival: boolean;
   hidePrice: boolean;
   isHidden: boolean;
+  aboutPackaging?: string;
   allowAdditionalNotes:boolean;
   allowImageUpload:boolean;
   allowFrontMessage: boolean;
@@ -171,6 +173,7 @@ export interface DetailedProductView {
   hidePrice: boolean;
   isHidden?: boolean;
   allowAdditionalNotes?:boolean;
+  aboutPackaging?: string;
   allowImageUpload?:boolean;
   allowFrontMessage?: boolean;
   allowBackMessage?: boolean;
