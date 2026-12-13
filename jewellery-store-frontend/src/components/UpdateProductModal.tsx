@@ -110,12 +110,31 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
   const allowFrontMessage = watch("allowFrontMessage");
   const allowBackMessage = watch("allowBackMessage");
   const allowAdditionalNotes = watch("allowAdditionalNotes");
+ 
   const allowImageUpload = watch("allowImageUpload");
+const allowedCustomImageCount = watch("allowedCustomImageCount");
   const hasAnyCustomMessage = Boolean(
     allowFrontMessage || allowBackMessage || allowAdditionalNotes || allowImageUpload
   );
   const prevGenderRef = useRef<Gender | undefined>(undefined);
 
+  const imageUploadAllowed = Boolean(product.allowImageUpload);
+const initialImageCount = imageUploadAllowed
+  ? Math.max(1, Number(product.allowedCustomImageCount ?? 1))
+  : 0;
+
+
+useEffect(() => {
+  if (isHydratingRef.current) return;
+  if (!allowImageUpload) {
+    setValue("allowedCustomImageCount", 0);
+  } else {
+    const current = Number(allowedCustomImageCount ?? 0);
+    if (!current || current < 1) {
+      setValue("allowedCustomImageCount", 1);
+    }
+  }
+}, [allowImageUpload, allowedCustomImageCount, setValue]);
   const [packageCategories, setPackageCategories] = useState<PackageCategoryResDto[]>([]);
   const [selectedPackageCategoryIds, setSelectedPackageCategoryIds] = useState<number[]>([]);
 
@@ -588,6 +607,15 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
         finalVideoUrl = await productService.uploadFileToS3(videoFile);
       }
 
+      const customImageCount = imageUploadAllow
+  ? Math.max(1, Math.min(20, Math.floor(Number(formValues.allowedCustomImageCount || 1))))
+  : 0;
+
+if (imageUploadAllow && customImageCount < 1) {
+  toast.error("Please enter a valid allowed custom image count (at least 1).");
+  return;
+}
+
       const payload: UpdateProductReqDto = {
         title: formValues.title.trim(),
         description: formValues.description?.trim() || undefined,
@@ -598,6 +626,7 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
         isHidden: Boolean(formValues.isHidden),
         customMessagePrice: parsedMessagePrice,
         categoryId: Number(formValues.categoryId),
+        
         packageCategoryIds: selectedPackageCategoryIds,
         variants: formattedVariants,
         allowFrontMessage: frontAllowed,
@@ -608,8 +637,9 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
         additionalNotesTitle: additionalNotesAllow
           ? formValues.additionalNotesTitle?.trim() || ""
           : "",
-        allowImageUpload: imageUploadAllow,
-        uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() || "" : "",
+          allowImageUpload: imageUploadAllow,
+          allowedCustomImageCount: customImageCount,
+          uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() || "" : "",
         aboutPackaging: anyPersonalization ? formValues.aboutPackaging?.trim() || "" : "",
       };
 
@@ -939,23 +969,48 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
                 </label>
 
                 {allowImageUpload && (
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
-                      Upload Image Title :
-                    </label>
-                    <input
-                      type="text"
-                      {...register("uploadImageTitle")}
-                      className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
-                      placeholder="Enter Upload Image Title"
-                    />
-                    {errors.uploadImageTitle && (
-                      <p className="text-xs text-rose-600 mt-1">
-                        {errors.uploadImageTitle.message}
-                      </p>
-                    )}
-                  </div>
-                )}
+  <div className="space-y-3">
+    <div>
+      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
+        Upload Image Title :
+      </label>
+      <input
+        type="text"
+        {...register("uploadImageTitle")}
+        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+        placeholder="Enter Upload Image Title"
+      />
+      {errors.uploadImageTitle && (
+        <p className="text-xs text-rose-600 mt-1">
+          {errors.uploadImageTitle.message}
+        </p>
+      )}
+    </div>
+
+    <div>
+      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
+        Allowed Custom Image Count :
+      </label>
+      <input
+        type="number"
+        min={1}
+        max={20}
+        step={1}
+        {...register("allowedCustomImageCount")}
+        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+        placeholder="1"
+      />
+      <p className="text-[11px] text-gray-500 mt-1">
+        Customers must upload this exact number of images for this product (default: 1).
+      </p>
+      {(errors as any).allowedCustomImageCount && (
+        <p className="text-xs text-rose-600 mt-1">
+          {(errors as any).allowedCustomImageCount.message}
+        </p>
+      )}
+    </div>
+  </div>
+)}
               </div>
 
               {/* About Packaging Description */}

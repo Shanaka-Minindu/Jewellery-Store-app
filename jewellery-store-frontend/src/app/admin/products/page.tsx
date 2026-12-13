@@ -8,6 +8,7 @@ const AllProductPage = () => {
     const router = useRouter();
 
     function selectedItem(productId:number){
+      console.log(productId)
                 router.push(`/admin/products/${productId}`); 
     }
 

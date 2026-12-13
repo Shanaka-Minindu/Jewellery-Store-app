@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { ChevronDown, ChevronUp, Download, ImageOff } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, Download, ExternalLink, ImageOff } from "lucide-react";
 
 export interface OrderItemDisplayData {
   id: number | string;
@@ -24,6 +24,7 @@ export interface OrderItemDisplayData {
   additionalNotes?: string | null;
   customMessageExtraPrice?: number | null;
   uploadedImageUrl?: string | null;
+  uploadedImageUrls?: string[] | null;
 }
 
 interface OrderItemDisplayProps {
@@ -50,20 +51,30 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
   formatCurrency = defaultFormatCurrency,
 }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadingIndex, setDownloadingIndex] = useState<number | "all" | null>(null);
 
   const itemNumberLabel = `Item ${String(index + 1).padStart(2, "0")}`;
+
+  const resolvedUploadedImages = useMemo(() => {
+    if (Array.isArray(item.uploadedImageUrls) && item.uploadedImageUrls.length > 0) {
+      return item.uploadedImageUrls.filter(hasValue);
+    }
+    if (hasValue(item.uploadedImageUrl)) {
+      return [item.uploadedImageUrl];
+    }
+    return [];
+  }, [item.uploadedImageUrls, item.uploadedImageUrl]);
 
   const hasFrontMessage = hasValue(item.frontMessage);
   const hasBackMessage = hasValue(item.backMessage);
   const hasAdditionalNotes = hasValue(item.additionalNotes);
-  const hasUploadedImage = hasValue(item.uploadedImageUrl);
+  const hasUploadedImages = resolvedUploadedImages.length > 0;
 
   const hasAnyCustomization =
     hasFrontMessage ||
     hasBackMessage ||
     hasAdditionalNotes ||
-    hasUploadedImage ||
+    hasUploadedImages ||
     Number(item.customMessageExtraPrice ?? 0) > 0;
 
   const pkgExtra = Number(item.packageExtraPrice ?? 0);
@@ -75,31 +86,50 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
       : basePrice + pkgExtra + customExtra;
   const totalItemPrice = computedUnitPrice * Number(item.quantity ?? 1);
 
-  const handleDownloadImage = async () => {
-    if (!item.uploadedImageUrl) return;
-    setIsDownloading(true);
-    try {
-      const response = await fetch(item.uploadedImageUrl);
-      if (!response.ok) throw new Error("Failed to fetch image");
-      const blob = await response.blob();
-      const extension = blob.type.split("/")[1]?.split("+")[0] || "png";
-      const fileName = `${itemNumberLabel.replace(/\s+/g, "_")}_${
-        item.itemCode || item.id
-      }_custom.${extension}`;
+  const triggerSingleDownload = async (url: string, imgIdx: number) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to fetch image");
+    const blob = await response.blob();
+    const extension = blob.type.split("/")[1]?.split("+")[0] || "png";
+    const suffix = resolvedUploadedImages.length > 1 ? `_${imgIdx + 1}` : "";
+    const fileName = `${itemNumberLabel.replace(/\s+/g, "_")}_${
+      item.itemCode || item.id
+    }_custom${suffix}.${extension}`;
 
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(objectUrl);
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  };
+
+  const handleDownloadImage = async (url: string, imgIdx: number) => {
+    setDownloadingIndex(imgIdx);
+    try {
+      await triggerSingleDownload(url, imgIdx);
     } catch {
-      // Fallback if CORS prevents blob fetch: open in a new tab
-      window.open(item.uploadedImageUrl, "_blank", "noopener,noreferrer");
+      window.open(url, "_blank", "noopener,noreferrer");
     } finally {
-      setIsDownloading(false);
+      setDownloadingIndex(null);
+    }
+  };
+
+  const handleDownloadAllImages = async () => {
+    if (resolvedUploadedImages.length === 0) return;
+    setDownloadingIndex("all");
+    try {
+      for (let i = 0; i < resolvedUploadedImages.length; i++) {
+        try {
+          await triggerSingleDownload(resolvedUploadedImages[i], i);
+        } catch {
+          window.open(resolvedUploadedImages[i], "_blank", "noopener,noreferrer");
+        }
+      }
+    } finally {
+      setDownloadingIndex(null);
     }
   };
 
@@ -254,13 +284,13 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
             <div className="mt-5 lg:ml-[16.666%] rounded-2xl bg-[#E6E6E6] p-5 sm:p-6">
               <div
                 className={`grid grid-cols-1 ${
-                  hasUploadedImage ? "md:grid-cols-12 gap-6" : "gap-4"
+                  hasUploadedImages ? "md:grid-cols-12 gap-6" : "gap-4"
                 } items-start`}
               >
                 {/* Left Column: Messages, Notes, Customize Price */}
                 <div
                   className={`${
-                    hasUploadedImage ? "md:col-span-7" : "w-full"
+                    hasUploadedImages ? "md:col-span-6" : "w-full"
                   } space-y-4 text-[14px] text-[#111111]`}
                 >
                   {hasFrontMessage && (
@@ -296,28 +326,82 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                   </div>
                 </div>
 
-                {/* Right Column: Uploaded Image + Download Action (Only rendered if uploadedImageUrl exists) */}
-                {hasUploadedImage && item.uploadedImageUrl && (
-                  <div className="md:col-span-5 flex flex-col">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[14px] text-[#111111]">Image :</span>
-                      <button
-                        type="button"
-                        onClick={handleDownloadImage}
-                        disabled={isDownloading}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-gray-50 border border-black/15 px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors disabled:opacity-50 cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>{isDownloading ? "Downloading..." : "Download"}</span>
-                      </button>
+                {/* Right Column: Uploaded Images Grid + Download Actions */}
+                {hasUploadedImages && (
+                  <div className="md:col-span-6 flex flex-col">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="text-[14px] font-medium text-[#111111]">
+                        {resolvedUploadedImages.length > 1
+                          ? `Custom Images (${resolvedUploadedImages.length}) :`
+                          : "Image :"}
+                      </span>
+
+                      {resolvedUploadedImages.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadAllImages}
+                          disabled={downloadingIndex !== null}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-gray-50 border border-black/15 px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>
+                            {downloadingIndex === "all" ? "Downloading..." : "Download All"}
+                          </span>
+                        </button>
+                      )}
                     </div>
 
-                    <div className="w-full max-w-[260px] rounded-xl overflow-hidden bg-white border border-black/10 self-start">
-                      <img
-                        src={item.uploadedImageUrl}
-                        alt={`Custom upload for ${item.productName}`}
-                        className="w-full h-auto max-h-64 object-contain"
-                      />
+                    <div
+                      className={`grid gap-3 ${
+                        resolvedUploadedImages.length > 1
+                          ? "grid-cols-1 sm:grid-cols-2"
+                          : "grid-cols-1 max-w-[260px]"
+                      }`}
+                    >
+                      {resolvedUploadedImages.map((url, imgIdx) => (
+                        <div
+                          key={`${url}-${imgIdx}`}
+                          className="rounded-xl overflow-hidden bg-white border border-black/10 flex flex-col"
+                        >
+                          <div className="relative w-full h-44 bg-white flex items-center justify-center overflow-hidden">
+                            <img
+                              src={url}
+                              alt={`Custom upload ${imgIdx + 1} for ${item.productName}`}
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-2 border-t border-black/5 bg-gray-50/80">
+                            <span className="text-xs font-medium text-gray-700">
+                              Image #{imgIdx + 1}
+                            </span>
+
+                            <div className="flex items-center gap-1.5">
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Open full image in new tab"
+                                className="inline-flex items-center justify-center rounded-md bg-white hover:bg-gray-100 border border-black/15 p-1.5 text-gray-700 transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadImage(url, imgIdx)}
+                                disabled={downloadingIndex !== null}
+                                className="inline-flex items-center gap-1 rounded-md bg-white hover:bg-gray-100 border border-black/15 px-2.5 py-1 text-xs font-medium text-[#111111] transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>
+                                  {downloadingIndex === imgIdx ? "..." : "Download"}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}

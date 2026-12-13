@@ -14,6 +14,14 @@ export const updateProductFormSchema = z
     allowBackMessage: z.boolean().default(false),
     allowAdditionalNotes: z.boolean().default(false),
     allowImageUpload: z.boolean().default(false),
+    allowedCustomImageCount: z
+      .union([z.number(), z.string()])
+      .optional()
+      .transform((val) => {
+        if (val === "" || val === undefined || val === null) return 1;
+        const num = Number(val);
+        return Number.isNaN(num) ? 1 : Math.floor(num);
+      }),
     frontMessageTitle: z.string().optional(),
     backMessageTitle: z.string().optional(),
     uploadImageTitle: z.string().optional(),
@@ -53,6 +61,23 @@ export const updateProductFormSchema = z
         path: ["uploadImageTitle"],
         message: "Upload image title is required when image upload is enabled",
       });
+    }
+
+    if (data.allowImageUpload) {
+      const count = Number(data.allowedCustomImageCount ?? 1);
+      if (Number.isNaN(count) || count < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed custom image count must be at least 1 when image upload is enabled",
+        });
+      } else if (count > 20) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed custom image count must be 20 or fewer",
+        });
+      }
     }
 
     if (data.allowAdditionalNotes && !data.additionalNotesTitle?.trim()) {

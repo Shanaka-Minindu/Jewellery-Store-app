@@ -37,6 +37,9 @@ public class DetailedProductView {
     @JsonProperty("allowImageUpload")
     private boolean allowImageUpload;
 
+    @JsonProperty("allowedCustomImageCount")
+    private Integer allowedCustomImageCount;
+
     @JsonProperty("allowAdditionalNotes")
     private boolean allowAdditionalNotes;
 
@@ -46,6 +49,8 @@ public class DetailedProductView {
     private String additionalNotesTitle;
 
     private Category category;
+
+
 
     @Builder.Default
     private List<ProductColorVariant> variants = new ArrayList<>();

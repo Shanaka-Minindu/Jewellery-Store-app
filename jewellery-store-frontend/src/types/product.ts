@@ -35,6 +35,7 @@ export interface ProductColorReqDto {
   sizes: ProductSizeVariantReqDto[];
 }
 
+
 export interface ProductReqDto {
   title: string;
   description?: string;
@@ -47,6 +48,7 @@ export interface ProductReqDto {
   allowFrontMessage: boolean;
   allowBackMessage: boolean;
   allowImageUpload: boolean;
+  allowedCustomImageCount: number;
   allowAdditionalNotes: boolean;
   frontMessageTitle?: string;
   backMessageTitle?: string;
@@ -68,8 +70,9 @@ export interface ProductFormValues {
   hidePrice: boolean;
   isHidden: boolean;
   aboutPackaging?: string;
-  allowAdditionalNotes:boolean;
-  allowImageUpload:boolean;
+  allowAdditionalNotes: boolean;
+  allowImageUpload: boolean;
+  allowedCustomImageCount?: number | string;
   allowFrontMessage: boolean;
   allowBackMessage: boolean;
   frontMessageTitle?: string;
@@ -172,9 +175,10 @@ export interface DetailedProductView {
   isNewArrival: boolean;
   hidePrice: boolean;
   isHidden?: boolean;
-  allowAdditionalNotes?:boolean;
+  allowAdditionalNotes?: boolean;
   aboutPackaging?: string;
-  allowImageUpload?:boolean;
+  allowImageUpload?: boolean;
+  allowedCustomImageCount?: number;
   allowFrontMessage?: boolean;
   allowBackMessage?: boolean;
   frontMessageTitle?: string;
@@ -190,6 +194,21 @@ export interface DetailedProductView {
   reviews: Review[];
   packageCategories?: PackageCategoryResDto[];
   variants: ProductColorVariant[];
+}
+export interface PendingCustomImage {
+  name: string;
+  dataUrl: string;
+  mimeType?: string;
+}
+
+export interface ProductCustomizations {
+  frontMessage?: string;
+  backMessage?: string;
+  additionalNotes?: string;
+  uploadedImageBase64?: string;
+  uploadedImageName?: string;
+  uploadedImages?: PendingCustomImage[];
+  uploadedImageUrls?: string[];
 }
 
 export interface CartItem {

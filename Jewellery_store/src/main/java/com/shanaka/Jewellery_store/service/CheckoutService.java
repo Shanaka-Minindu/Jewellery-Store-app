@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+
 @Service
 @RequiredArgsConstructor
 public class CheckoutService {
@@ -203,6 +204,19 @@ public class CheckoutService {
                 throw new EntityNotFoundException("Parent product not found for variant: " + itemReq.getVariantId());
             }
 
+            List<String> resolvedImageUrls = resolveUploadedImageUrls(itemReq);
+            if (product.isAllowImageUpload() && !resolvedImageUrls.isEmpty()) {
+                int expectedCount = product.getAllowedCustomImageCount() > 0
+                        ? product.getAllowedCustomImageCount()
+                        : 1;
+                if (resolvedImageUrls.size() != expectedCount) {
+                    throw new IllegalArgumentException(
+                            "Please upload exactly " + expectedCount + " custom image(s) for "
+                                    + product.getTitle() + " (received " + resolvedImageUrls.size() + ")."
+                    );
+                }
+            }
+
             int qty = itemReq.getQuantity() != null && itemReq.getQuantity() > 0 ? itemReq.getQuantity() : 1;
             int availableQty = sizeVariant.getQuantity() != null ? sizeVariant.getQuantity() : 0;
             if (availableQty < qty) {
@@ -259,7 +273,7 @@ public class CheckoutService {
                     .backMessage(blankToNull(itemReq.getBackMessage()))
                     .additionalNotes(blankToNull(itemReq.getAdditionalNotes()))
                     .customMessageExtraPrice(msgExtra)
-                    .uploadedImageUrl(blankToNull(itemReq.getUploadedImageUrl()))
+                    .uploadedImageUrls(resolvedImageUrls)
                     .build();
 
             order.addOrderItem(orderItem);
@@ -304,6 +318,25 @@ public class CheckoutService {
                 .totalAmount(savedOrder.getTotalAmount())
                 .message("Order created with PENDING status")
                 .build();
+    }
+
+    private List<String> resolveUploadedImageUrls(CheckoutOrderItemReqDto itemReq) {
+        List<String> urls = new ArrayList<>();
+        if (itemReq.getUploadedImageUrls() != null) {
+            for (String url : itemReq.getUploadedImageUrls()) {
+                String cleaned = blankToNull(url);
+                if (cleaned != null) {
+                    urls.add(cleaned);
+                }
+            }
+        }
+        if (urls.isEmpty()) {
+            String singleUrl = blankToNull(itemReq.getUploadedImageUrl());
+            if (singleUrl != null) {
+                urls.add(singleUrl);
+            }
+        }
+        return urls;
     }
 
     private User getAuthenticatedUserOrNull() {

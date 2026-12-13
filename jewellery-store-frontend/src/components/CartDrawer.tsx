@@ -56,7 +56,7 @@ export const CartDrawer = () => {
         {/* Top Header */}
         <DrawerHeader className="shrink-0 flex flex-row justify-between items-center border-b border-gray-200 pb-4 px-0 pt-0">
           <DrawerTitle className="text-base font-bold tracking-wider uppercase text-gray-900">
-            Your Cart ({totalItemsCount})
+            Your Bag ({totalItemsCount})
           </DrawerTitle>
           <DrawerClose
             render={
@@ -76,7 +76,7 @@ export const CartDrawer = () => {
         {/* Scrollable Cart Items List */}
         {items.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-gray-500 font-medium text-sm">
-            Your cart is currently empty.
+            Your bag is currently empty.
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 py-6 pr-1">

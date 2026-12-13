@@ -12,7 +12,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Jewellery Store",
+  title: "Ruby and Rue",
   description: "Enterprise Online Jewellery Store",
 };
 

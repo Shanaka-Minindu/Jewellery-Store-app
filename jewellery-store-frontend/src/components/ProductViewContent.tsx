@@ -48,6 +48,15 @@ type GalleryMediaItem =
   | { kind: "image"; id: string | number; url: string; alt: string }
   | { kind: "video"; id: string; url: string; title: string };
 
+  interface CustomImageDraft {
+    id: string;
+    file?: File;
+    preview: string;
+    name: string;
+    mimeType?: string;
+    uploadedUrl?: string;
+  }
+
 const formatRs = (amount: number) =>
   `Rs ${Number(amount || 0).toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -91,8 +100,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const [frontMessage, setFrontMessage] = useState<string>("");
   const [backMessage, setBackMessage] = useState<string>("");
   const [additionalNotes, setAdditionalNotes] = useState<string>("");
-  const [uploadedImageBase64, setUploadedImageBase64] = useState<string>("");
-  const [uploadedImageName, setUploadedImageName] = useState<string>("");
+  const [uploadedImages, setUploadedImages] = useState<CustomImageDraft[]>([]);
+  const [isUploadingCustomImages, setIsUploadingCustomImages] = useState<boolean>(false);
 
   const { addToCart } = useCartStore();
   const { setBuyNowItem } = useBuyNowStore();
@@ -103,14 +112,26 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const isAuthorized = Boolean(token && role && ALLOWED_ROLES.has(role));
 
   useEffect(() => {
-    params.then((p) => setProductId(p.productId));
+    params.then((p) => {
+      setProductId(p.productId);
+      setUploadedImages([]);
+      setFrontMessage("");
+      setBackMessage("");
+      setAdditionalNotes("");
+    });
   }, [params]);
 
   useEffect(() => {
     if (!productId) return;
     const fetchProduct = async () => {
       try {
-        const data = await productService.getDetailedProductById(productId);
+        let data;
+        if(isAuthorized){
+          data = await productService.getDetailedProductByIdInAdmin(productId);
+        }else{
+          data = await productService.getDetailedProductById(productId);
+        }
+         
         setProduct(data);
 
         const variantsList = data.variants || [];
@@ -237,6 +258,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const allowBack = Boolean(product.allowBackMessage);
   const allowNotes = Boolean(product.allowAdditionalNotes);
   const allowImgUpload = Boolean(product.allowImageUpload);
+  const requiredImageCount = Math.max(1, Number(product.allowedCustomImageCount ?? 1));
   const hasPersonalizeOptions = allowFront || allowBack || allowNotes || allowImgUpload;
   const aboutPackagingText = product.aboutPackaging?.trim() || "";
 
@@ -244,7 +266,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     (allowFront && frontMessage.trim().length > 0) ||
     (allowBack && backMessage.trim().length > 0);
 
-  const hasUploadedCustomImage = allowImgUpload && uploadedImageBase64.trim().length > 0;
+  const hasUploadedCustomImage = allowImgUpload && uploadedImages.length > 0;
 
   const customMessageExtraPrice =
     (hasEnteredMessage || hasUploadedCustomImage) && product.customMessagePrice
@@ -262,14 +284,6 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     packageExtraPrice,
     customMessageExtraPrice,
     unitFinalPrice,
-  };
-
-  const customizations: ProductCustomizations = {
-    frontMessage: allowFront ? frontMessage.trim() : undefined,
-    backMessage: allowBack ? backMessage.trim() : undefined,
-    additionalNotes: allowNotes ? additionalNotes.trim() : undefined,
-    uploadedImageBase64: hasUploadedCustomImage ? uploadedImageBase64 : undefined,
-    uploadedImageName: hasUploadedCustomImage ? uploadedImageName || undefined : undefined,
   };
 
   const activeColorImages = selectedColorVariant.images || [];
@@ -318,25 +332,105 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   };
 
   const handleCustomImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (files.length === 0) return;
 
-    if (file.size > 3 * 1024 * 1024) {
-      toast.error("Please select an image smaller than 3MB.");
+    const remainingSlots = requiredImageCount - uploadedImages.length;
+    if (remainingSlots <= 0) {
+      toast.error(
+        `You can upload a maximum of ${requiredImageCount} image${
+          requiredImageCount > 1 ? "s" : ""
+        } for this product. Remove one to replace it.`
+      );
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === "string") {
-        setUploadedImageBase64(reader.result);
-        setUploadedImageName(file.name);
+    if (files.length > remainingSlots) {
+      toast.error(
+        `This product requires exactly ${requiredImageCount} image${
+          requiredImageCount > 1 ? "s" : ""
+        }. You can add ${remainingSlots} more.`
+      );
+      return;
+    }
+
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`"${file.name}" is not a valid image file.`);
+        continue;
       }
-    };
-    reader.readAsDataURL(file);
+      if (file.size > 3 * 1024 * 1024) {
+        toast.error(`"${file.name}" exceeds the 3MB limit.`);
+        continue;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") {
+          const dataUrl = reader.result;
+          setUploadedImages((prev) => {
+            if (prev.length >= requiredImageCount) return prev;
+            return [
+              ...prev,
+              {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                preview: dataUrl,
+                name: file.name,
+                mimeType: file.type || "image/png",
+              },
+            ];
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  const handleRemoveCustomImage = (id: string) => {
+    setUploadedImages((prev) => {
+      const target = prev.find((img) => img.id === id);
+      if (target?.preview?.startsWith("blob:")) {
+        URL.revokeObjectURL(target.preview);
+      }
+      return prev.filter((img) => img.id !== id);
+    });
   };
 
-  const persistCheckoutSnapshot = (mode: "cart" | "buy_now") => {
+  const prepareCustomizations = (): ProductCustomizations | null => {
+    if (allowImgUpload && uploadedImages.length > 0) {
+      if (uploadedImages.length !== requiredImageCount) {
+        toast.error(
+          `Please upload exactly ${requiredImageCount} image${
+            requiredImageCount > 1 ? "s" : ""
+          } (${uploadedImages.length}/${requiredImageCount} selected).`
+        );
+        setIsPersonalizeOpen(true);
+        return null;
+      }
+    }
+
+    const pendingImages =
+      allowImgUpload && uploadedImages.length > 0
+        ? uploadedImages.map((img) => ({
+            name: img.name,
+            dataUrl: img.preview,
+            mimeType: img.mimeType || "image/png",
+          }))
+        : undefined;
+
+    return {
+      frontMessage: allowFront ? frontMessage.trim() : undefined,
+      backMessage: allowBack ? backMessage.trim() : undefined,
+      additionalNotes: allowNotes ? additionalNotes.trim() : undefined,
+      uploadedImages: pendingImages,
+      uploadedImageName: pendingImages?.[0]?.name || undefined,
+    };
+  };
+
+  const persistCheckoutSnapshot = (
+    mode: "cart" | "buy_now",
+    customizations: ProductCustomizations
+  ) => {
     if (!activeSize) return;
     const { key: _key, ...cleanPackageInfo } = activePackage;
 
@@ -370,11 +464,14 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     }
   };
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!activeSize || maxStock <= 0) {
       toast.error("Selected size/variant is out of stock.");
       return;
     }
+
+    const customizations = await prepareCustomizations();
+    if (!customizations) return;
 
     const { key: _key, ...cleanPackageInfo } = activePackage;
 
@@ -398,15 +495,18 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       priceBreakdown,
     });
 
-    persistCheckoutSnapshot("cart");
+    persistCheckoutSnapshot("cart", customizations);
     toast.success("Added to cart successfully!");
   };
 
-  const handleBuyNow = () => {
+  const handleBuyNow = async () => {
     if (!activeSize || maxStock <= 0) {
       toast.error("Selected size/variant is out of stock.");
       return;
     }
+
+    const customizations = await prepareCustomizations();
+    if (!customizations) return;
 
     const { key: _key, ...cleanPackageInfo } = activePackage;
 
@@ -432,14 +532,14 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
       savedAt: new Date().toISOString(),
     });
 
-    persistCheckoutSnapshot("buy_now");
+    persistCheckoutSnapshot("buy_now", customizations);
 
     const pkgParam =
       !activePackage.isDefault && activePackage.packageOptionId
         ? `&packageOptionId=${activePackage.packageOptionId}`
         : "";
     router.push(
-      `/buy?productId=${product.id}&variantId=${activeSize.id}&qty=${quantity}${pkgParam}`
+      `/store/buy?productId=${product.id}&variantId=${activeSize.id}&qty=${quantity}${pkgParam}`
     );
   };
 
@@ -776,49 +876,81 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
                   )}
 
                   {allowImgUpload && (
-                    <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-gray-800">
-                        {product.uploadImageTitle || "Image Upload box:"}
-                      </label>
-                      <div className="flex items-center gap-3">
-                        <label className="flex-1 flex flex-col items-center justify-center gap-1.5 px-4 py-5 bg-gray-50/80 border border-dashed border-gray-300 hover:border-black rounded-2xl text-xs text-gray-700 cursor-pointer transition-colors text-center">
-                          <Upload className="w-4 h-4 text-gray-700" />
-                          <span className="font-medium text-gray-900 truncate max-w-full">
-                            {uploadedImageName || "Click To Upload or drag and drop"}
-                          </span>
-                          <span className="text-[11px] text-gray-500">
-                            Maximum file size: 3MB
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleCustomImageChange}
-                            className="hidden"
-                          />
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-xs font-semibold text-gray-800">
+                          {product.uploadImageTitle || "Image Upload box:"}
                         </label>
-                        {uploadedImageBase64 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadedImageBase64("");
-                              setUploadedImageName("");
-                            }}
-                            className="px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 rounded-xl border border-red-200 cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        )}
+                        <span
+                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                            uploadedImages.length === requiredImageCount
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
+                          }`}
+                        >
+                          {uploadedImages.length} / {requiredImageCount} required
+                        </span>
                       </div>
-                      {uploadedImageBase64 && (
-                        <div className="pt-2 flex items-center gap-2.5">
-                          <img
-                            src={uploadedImageBase64}
-                            alt={uploadedImageName || "Uploaded preview"}
-                            className="w-12 h-12 rounded-lg object-cover border border-gray-200"
-                          />
-                          <span className="text-xs text-gray-600 truncate">
-                            {uploadedImageName}
-                          </span>
+
+                      <label
+                        className={`flex flex-col items-center justify-center gap-1.5 px-4 py-5 bg-gray-50/80 border border-dashed rounded-2xl text-xs text-gray-700 transition-colors text-center ${
+                          uploadedImages.length >= requiredImageCount
+                            ? "border-gray-200 opacity-60 cursor-not-allowed"
+                            : "border-gray-300 hover:border-black cursor-pointer"
+                        }`}
+                      >
+                        <Upload className="w-4 h-4 text-gray-700" />
+                        <span className="font-medium text-gray-900">
+                          {uploadedImages.length >= requiredImageCount
+                            ? `Maximum of ${requiredImageCount} image${
+                                requiredImageCount > 1 ? "s" : ""
+                              } reached`
+                            : `Select ${requiredImageCount - uploadedImages.length} more image${
+                                requiredImageCount - uploadedImages.length > 1 ? "s" : ""
+                              }`}
+                        </span>
+                        <span className="text-[11px] text-gray-500">
+                          Must upload exactly {requiredImageCount} image
+                          {requiredImageCount > 1 ? "s" : ""} · Max 3MB each
+                        </span>
+                        <input
+                          type="file"
+                          multiple
+                          accept="image/*"
+                          disabled={
+                            uploadedImages.length >= requiredImageCount || isUploadingCustomImages
+                          }
+                          onChange={handleCustomImageChange}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {uploadedImages.length > 0 && (
+                        <div className="pt-2 space-y-2">
+                          {uploadedImages.map((img, idx) => (
+                            <div
+                              key={img.id}
+                              className="flex items-center justify-between gap-2.5 p-2 rounded-xl border border-gray-200 bg-gray-50/50"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <img
+                                  src={img.preview}
+                                  alt={img.name || `Custom image ${idx + 1}`}
+                                  className="w-11 h-11 rounded-lg object-cover border border-gray-200 shrink-0"
+                                />
+                                <span className="text-xs text-gray-700 truncate">
+                                  {idx + 1}. {img.name}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveCustomImage(img.id)}
+                                className="px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg border border-red-200 cursor-pointer shrink-0"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -858,20 +990,22 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  disabled={maxStock <= 0}
+                  disabled={maxStock <= 0 || isUploadingCustomImages}
                   className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-neutral-900 text-white font-medium rounded-xl hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-50 shadow-sm text-sm"
                 >
-                  <ShoppingBag className="w-4 h-4" /> Add to Cart
+                  <ShoppingBag className="w-4 h-4" />
+                  {isUploadingCustomImages ? "Uploading Images..." : "Add to Bag"}
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={handleBuyNow}
-                disabled={maxStock <= 0}
+                disabled={maxStock <= 0 || isUploadingCustomImages}
                 className="w-full flex items-center justify-center gap-2 py-3.5 bg-white border border-black text-black font-medium rounded-xl hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50 text-sm"
               >
-                <Zap className="w-4 h-4" /> Buy Now
+                <Zap className="w-4 h-4" />
+                {isUploadingCustomImages ? "Uploading Images..." : "Buy Now"}
               </button>
             </div>
           )}

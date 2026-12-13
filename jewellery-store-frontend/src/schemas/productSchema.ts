@@ -15,9 +15,18 @@ export const productFormSchema = z
     allowBackMessage: z.boolean().default(false),
     allowAdditionalNotes: z.boolean().default(false),
     allowImageUpload: z.boolean().default(false),
+    allowedCustomImageCount: z
+      .union([z.number(), z.string()])
+      .optional()
+      .transform((val) => {
+        if (val === "" || val === undefined || val === null) return 1;
+        const num = Number(val);
+        return Number.isNaN(num) ? 1 : Math.floor(num);
+      }),
     frontMessageTitle: z.string().optional(),
     backMessageTitle: z.string().optional(),
     uploadImageTitle: z.string().optional(),
+    aboutPackaging: z.string().optional(),
     additionalNotesTitle: z.string().optional(),
     customMessagePrice: z
       .union([z.number(), z.string()])
@@ -36,7 +45,36 @@ export const productFormSchema = z
         message: "Front message title is required when front message is enabled",
       });
     }
+    if (data.allowImageUpload) {
+      const count = Number(data.allowedCustomImageCount ?? 1);
+      if (Number.isNaN(count) || count < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed image count must be at least 1 when image upload is enabled",
+        });
+      } else if (count > 20) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed image count must be 20 or fewer",
+        });
+      }
+    }
 
+    const hasPersonalization =
+      data.allowFrontMessage ||
+      data.allowBackMessage ||
+      data.allowImageUpload ||
+      data.allowAdditionalNotes;
+
+    if (hasPersonalization && !data.aboutPackaging?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["aboutPackaging"],
+        message: "About packaging description is required when any personalization option is enabled",
+      });
+    }
     if (data.allowBackMessage && !data.backMessageTitle?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -45,12 +83,21 @@ export const productFormSchema = z
       });
     }
 
-    if (data.allowImageUpload && !data.uploadImageTitle?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["uploadImageTitle"],
-        message: "Upload image title is required when image upload is enabled",
-      });
+    if (data.allowImageUpload) {
+      const count = Number(data.allowedCustomImageCount ?? 1);
+      if (Number.isNaN(count) || count < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed custom image count must be at least 1 when image upload is enabled",
+        });
+      } else if (count > 20) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["allowedCustomImageCount"],
+          message: "Allowed custom image count must be 20 or fewer",
+        });
+      }
     }
 
     if (data.allowAdditionalNotes && !data.additionalNotesTitle?.trim()) {

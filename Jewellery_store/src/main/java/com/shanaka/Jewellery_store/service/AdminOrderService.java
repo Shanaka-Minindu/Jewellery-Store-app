@@ -82,6 +82,20 @@ public class AdminOrderService {
                 ? item.getItemCode()
                 : null;
 
+        List<String> imageUrls = item.getUploadedImageUrls() != null
+                ? item.getUploadedImageUrls().stream()
+                .filter(url -> url != null && !url.isBlank())
+                .toList()
+                : List.of();
+
+        String primaryUploadedImageUrl = (item.getUploadedImageUrl() != null && !item.getUploadedImageUrl().isBlank())
+                ? item.getUploadedImageUrl()
+                : (!imageUrls.isEmpty() ? imageUrls.get(0) : null);
+
+        List<String> resolvedImageUrls = !imageUrls.isEmpty()
+                ? imageUrls
+                : (primaryUploadedImageUrl != null ? List.of(primaryUploadedImageUrl) : List.of());
+
         return AdminOrderItemDto.builder()
                 .id(item.getId())
                 .productId(product != null ? product.getId() : null)
@@ -101,10 +115,10 @@ public class AdminOrderService {
                 .backMessage(item.getBackMessage())
                 .additionalNotes(item.getAdditionalNotes())
                 .customMessageExtraPrice(item.getCustomMessageExtraPrice())
-                .uploadedImageUrl(item.getUploadedImageUrl())
+                .uploadedImageUrl(primaryUploadedImageUrl)
+                .uploadedImageUrls(resolvedImageUrls)
                 .build();
     }
-
     private String resolveProductImage(Product product, String variantColor) {
         if (product == null || product.getVariants() == null || product.getVariants().isEmpty()) {
             return null;

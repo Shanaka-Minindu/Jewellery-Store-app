@@ -35,8 +35,8 @@ const DEFAULT_SUPPORT_LINKS: FooterLinkItem[] = [
   { label: "Exchange Policy", href: "/exchange-policy" },
   { label: "Shipping Policy", href: "/shipping-policy" },
   { label: "Privacy Policy", href: "/privacy-policy" },
-  { label: "Terms of Service", href: "/terms-of-service" },
-  { label: "Contact Us", href: "/contact-us" },
+  { label: "Terms of Service", href: "/terms" },
+  { label: "Contact Us", href: "/contact" },
 ];
 
 export const Footer: React.FC<FooterProps> = ({

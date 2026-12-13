@@ -14,12 +14,17 @@ interface CartState {
 
 const getItemKey = (item: Pick<CartItem, "variantId" | "packageOption" | "customizations">) => {
   const pkgId = item.packageOption?.packageOptionId ?? "default";
+  const imgSignature = item.customizations?.uploadedImages?.length
+    ? item.customizations.uploadedImages.map((img) => `${img.name}:${img.dataUrl.length}`).join("|")
+    : item.customizations?.uploadedImageUrls?.join("|") ||
+      item.customizations?.uploadedImageName ||
+      "";
   const customHash = item.customizations
     ? JSON.stringify({
         f: item.customizations.frontMessage || "",
         b: item.customizations.backMessage || "",
         n: item.customizations.additionalNotes || "",
-        img: item.customizations.uploadedImageName || "",
+        img: imgSignature,
       })
     : "";
   return `${item.variantId}::${pkgId}::${customHash}`;

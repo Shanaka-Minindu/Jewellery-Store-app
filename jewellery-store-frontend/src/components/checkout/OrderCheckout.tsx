@@ -33,6 +33,7 @@ interface OrderCheckoutProps {
 
 const FREE_SHIPPING_THRESHOLD = 2899;
 const STANDARD_SHIPPING_FEE = 299;
+const MAX_CUSTOM_IMAGE_BYTES = 3 * 1024 * 1024; // 3MB
 
 function computeDiscountedBasePrice(
   sellingPrice: number,
@@ -81,7 +82,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
   const [appliedDiscountCode, setAppliedDiscountCode] = useState<string | undefined>(undefined);
   const [discountPercentage, setDiscountPercentage] = useState(0);
   const [isApplyingDiscount, setIsApplyingDiscount] = useState(false);
-  const MAX_CUSTOM_IMAGE_BYTES = 3 * 1024 * 1024; // 3MB
+
   const {
     register,
     handleSubmit,
@@ -187,25 +188,23 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       const qty = Number(raw.quantity ?? 1);
 
       const pkg = (raw.packageOption || {}) as Record<string, any>;
-      const pkgExtra = Number(
-        pkg.packagePrice ?? raw.priceBreakdown?.packageExtraPrice ?? 0
-      );
+      const pkgExtra = Number(pkg.packagePrice ?? raw.priceBreakdown?.packageExtraPrice ?? 0);
       const msgExtra = Number(raw.priceBreakdown?.customMessageExtraPrice ?? 0);
 
       const salePrice =
         fresh?.salePrice !== undefined && fresh?.salePrice !== null
           ? Number(fresh.salePrice)
           : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
-          ? Number(raw.priceBreakdown.salePrice)
-          : undefined;
+            ? Number(raw.priceBreakdown.salePrice)
+            : undefined;
 
       const discountPercent =
         fresh?.discount !== undefined && fresh?.discount !== null
           ? Number(fresh.discount)
           : raw.priceBreakdown?.discountPercent !== undefined &&
-            raw.priceBreakdown?.discountPercent !== null
-          ? Number(raw.priceBreakdown.discountPercent)
-          : undefined;
+              raw.priceBreakdown?.discountPercent !== null
+            ? Number(raw.priceBreakdown.discountPercent)
+            : undefined;
 
       const sellingPrice = Number(
         fresh?.sellingPrice ??
@@ -219,13 +218,13 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
         (salePrice && salePrice > 0) || (discountPercent && discountPercent > 0)
           ? computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent)
           : fresh && Number(fresh.effectivePrice) > 0
-          ? Number(fresh.effectivePrice)
-          : computeDiscountedBasePrice(
-              sellingPrice,
-              salePrice,
-              discountPercent,
-              raw.basePrice ?? raw.price
-            );
+            ? Number(fresh.effectivePrice)
+            : computeDiscountedBasePrice(
+                sellingPrice,
+                salePrice,
+                discountPercent,
+                raw.basePrice ?? raw.price
+              );
 
       const baseOriginalPrice =
         sellingPrice > discountedBasePrice
@@ -365,18 +364,53 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           const pkgName = pkg.packageName ?? pkg.optionName ?? pkg.title ?? pkg.name;
           const pkgImage = pkg.packageImage ?? pkg.imageUrl ?? pkg.image;
 
-          let uploadedImageUrl: string | undefined;
-          if (item.customizations?.uploadedImageBase64) {
-            const file = dataUrlToFile(
-              item.customizations.uploadedImageBase64,
-              item.customizations.uploadedImageName || `custom-order-${item.variantId}-${idx}.png`
-            );
-          
-            if (file.size > MAX_CUSTOM_IMAGE_BYTES) {
-              throw new Error(`Custom image for "${item.title}" exceeds the 3MB size limit.`);
+          const pendingImages = Array.isArray(item.customizations?.uploadedImages)
+            ? item.customizations.uploadedImages
+            : [];
+
+          const uploadedImageUrls: string[] = [];
+
+          if (pendingImages.length > 0) {
+            for (let i = 0; i < pendingImages.length; i++) {
+              const img = pendingImages[i];
+              if (!img?.dataUrl) continue;
+
+              if (img.dataUrl.startsWith("http://") || img.dataUrl.startsWith("https://")) {
+                uploadedImageUrls.push(img.dataUrl);
+                continue;
+              }
+
+              const file = dataUrlToFile(
+                img.dataUrl,
+                img.name || `custom-order-${item.variantId}-${idx}-${i}.png`
+              );
+
+              if (file.size > MAX_CUSTOM_IMAGE_BYTES) {
+                throw new Error(
+                  `Custom image "${file.name}" for "${item.title}" exceeds the 3MB size limit.`
+                );
+              }
+
+              const s3Url = await productService.uploadCustomizationImageToS3(file);
+              uploadedImageUrls.push(s3Url);
             }
-          
-            uploadedImageUrl = await productService.uploadCustomizationImageToS3(file);
+          } else if (item.customizations?.uploadedImageBase64) {
+            const rawBase64 = item.customizations.uploadedImageBase64;
+            if (rawBase64.startsWith("http://") || rawBase64.startsWith("https://")) {
+              uploadedImageUrls.push(rawBase64);
+            } else {
+              const file = dataUrlToFile(
+                rawBase64,
+                item.customizations.uploadedImageName || `custom-order-${item.variantId}-${idx}.png`
+              );
+
+              if (file.size > MAX_CUSTOM_IMAGE_BYTES) {
+                throw new Error(`Custom image for "${item.title}" exceeds the 3MB size limit.`);
+              }
+
+              const s3Url = await productService.uploadCustomizationImageToS3(file);
+              uploadedImageUrls.push(s3Url);
+            }
           }
 
           return {
@@ -400,7 +434,8 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
             backMessage: item.customizations?.backMessage,
             additionalNotes: item.customizations?.additionalNotes,
             customMessageExtraPrice: item.customMessageExtraPrice,
-            uploadedImageUrl,
+            uploadedImageUrl: uploadedImageUrls[0],
+            uploadedImageUrls,
           };
         })
       );

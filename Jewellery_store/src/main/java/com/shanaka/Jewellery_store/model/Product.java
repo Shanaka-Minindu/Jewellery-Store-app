@@ -67,12 +67,16 @@ public class Product {
     @Column(nullable = false, name = "allow_back_message")
     private boolean allowBackMessage = false;
 
-    @Column( length = 150, name = "upload_image_title")
+    @Column(length = 150, name = "upload_image_title")
     private String uploadImageTitle;
 
     @Builder.Default
     @Column(nullable = false, name = "allow_image_upload")
     private boolean allowImageUpload = false;
+
+    @Builder.Default
+    @Column(nullable = false, name = "allowed_custom_image_count")
+    private int allowedCustomImageCount = 0;
 
     @Column( length = 150, name = "additional_notes_title")
     private String additionalNotesTitle;
@@ -135,5 +139,15 @@ public class Product {
 
     public void clearPackageCategories() {
         packageCategories.clear();
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void normalizeCustomImageLimit() {
+        if (!allowImageUpload) {
+            allowedCustomImageCount = 0;
+        } else if (allowedCustomImageCount <= 0) {
+            allowedCustomImageCount = 1;
+        }
     }
 }

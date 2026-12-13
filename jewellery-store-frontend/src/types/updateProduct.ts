@@ -37,6 +37,7 @@ export interface UpdateProductReqDto {
   allowFrontMessage: boolean;
   allowBackMessage: boolean;
   allowImageUpload: boolean;
+  allowedCustomImageCount?: number;
   allowAdditionalNotes: boolean;
   frontMessageTitle?: string;
   backMessageTitle?: string;

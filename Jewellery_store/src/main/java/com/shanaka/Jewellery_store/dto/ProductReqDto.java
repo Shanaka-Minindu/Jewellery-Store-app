@@ -43,6 +43,11 @@ public class ProductReqDto {
     @JsonProperty("allowImageUpload")
     private boolean allowImageUpload;
 
+    @Min(value = 0, message = "Allowed custom image count must be 0 or greater")
+    @Max(value = 20, message = "Allowed custom image count must be 20 or fewer")
+    @JsonProperty("allowedCustomImageCount")
+    private Integer allowedCustomImageCount;
+
     @JsonProperty("allowAdditionalNotes")
     private boolean allowAdditionalNotes;
 
@@ -98,5 +103,13 @@ public class ProductReqDto {
     public boolean isAboutPackagingValid() {
         boolean anyPersonalization = allowFrontMessage || allowBackMessage || allowImageUpload || allowAdditionalNotes;
         return !anyPersonalization || (aboutPackaging != null && !aboutPackaging.isBlank());
+    }
+
+    @AssertTrue(message = "Allowed custom image count must be at least 1 when image upload is enabled")
+    public boolean isAllowedCustomImageCountValid() {
+        if (!allowImageUpload) {
+            return true;
+        }
+        return allowedCustomImageCount != null && allowedCustomImageCount >= 1;
     }
 }

@@ -3,6 +3,8 @@ package com.shanaka.Jewellery_store.dto;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -32,4 +34,7 @@ public class CheckoutOrderItemReqDto {
     private String additionalNotes;
     private BigDecimal customMessageExtraPrice;
     private String uploadedImageUrl;
+
+    @Builder.Default
+    private List<String> uploadedImageUrls = new ArrayList<>();
 }

@@ -35,6 +35,7 @@ export const DetailedOrderView: React.FC<DetailedOrderViewProps> = ({
     setDeliveryService(order?.deliveryService ?? "");
   }, [order]);
 
+  console.log(order)
   useEffect(() => {
     if (!order) return;
 
@@ -231,6 +232,13 @@ export const DetailedOrderView: React.FC<DetailedOrderViewProps> = ({
           {/* Scrollable Order Items List */}
           <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 space-y-5">
             {order.items.map((item, idx) => {
+              const resolvedUploadedImageUrls =
+                Array.isArray(item.uploadedImageUrls) && item.uploadedImageUrls.length > 0
+                  ? item.uploadedImageUrls
+                  : item.uploadedImageUrl
+                    ? [item.uploadedImageUrl]
+                    : [];
+
               const displayItem: OrderItemDisplayData = {
                 id: item.id,
                 itemCode: item.itemCode,
@@ -251,7 +259,8 @@ export const DetailedOrderView: React.FC<DetailedOrderViewProps> = ({
                 backMessage: item.backMessage,
                 additionalNotes: item.additionalNotes,
                 customMessageExtraPrice: item.customMessageExtraPrice,
-                uploadedImageUrl: item.uploadedImageUrl,
+                uploadedImageUrl: resolvedUploadedImageUrls[0] ?? null,
+                uploadedImageUrls: resolvedUploadedImageUrls,
               };
 
               return (

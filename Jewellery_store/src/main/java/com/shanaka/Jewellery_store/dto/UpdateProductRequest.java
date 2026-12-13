@@ -3,6 +3,7 @@ package com.shanaka.Jewellery_store.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shanaka.Jewellery_store.model.Gender;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Min;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -76,5 +77,17 @@ public class UpdateProductRequest {
     public boolean isAboutPackagingValid() {
         boolean anyPersonalization = allowFrontMessage || allowBackMessage || allowImageUpload || allowAdditionalNotes;
         return !anyPersonalization || (aboutPackaging != null && !aboutPackaging.isBlank());
+    }
+
+    @Min(value = 0, message = "Allowed custom image count must be 0 or greater")
+    private Integer allowedCustomImageCount;
+
+    @AssertTrue(message = "Allowed custom image count must be at least 1 when image upload is enabled")
+    public boolean isAllowedCustomImageCountValid() {
+        if (!allowImageUpload) {
+            return true;
+        }
+        int effectiveCount = (allowedCustomImageCount == null) ? 1 : allowedCustomImageCount;
+        return effectiveCount >= 1;
     }
 }

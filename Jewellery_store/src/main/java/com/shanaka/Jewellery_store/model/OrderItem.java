@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "order_items")
@@ -72,6 +74,15 @@ public class OrderItem {
     @Builder.Default
     @Column(name = "custom_message_extra_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal customMessageExtraPrice = BigDecimal.ZERO;
+
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(
+            name = "order_item_uploaded_images",
+            joinColumns = @JoinColumn(name = "order_item_id")
+    )
+    @Column(name = "image_url", columnDefinition = "TEXT", nullable = false)
+    private List<String> uploadedImageUrls = new ArrayList<>();
 
     @Column(name = "uploaded_image_url", columnDefinition = "TEXT")
     private String uploadedImageUrl;

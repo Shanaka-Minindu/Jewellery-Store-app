@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -31,4 +32,5 @@ public class AdminOrderItemDto {
     private String additionalNotes;
     private BigDecimal customMessageExtraPrice;
     private String uploadedImageUrl;
+    private List<String> uploadedImageUrls;
 }

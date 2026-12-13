@@ -45,6 +45,11 @@ public class ProductService {
                 ? dto.getCustomMessagePrice()
                 : BigDecimal.ZERO;
 
+        int customImageCount = resolveAllowedCustomImageCount(
+                dto.isAllowImageUpload(),
+                dto.getAllowedCustomImageCount()
+        );
+
         Product product = Product.builder()
                 .title(dto.getTitle())
                 .description(dto.getDescription())
@@ -57,6 +62,7 @@ public class ProductService {
                 .frontMessageTitle(dto.getFrontMessageTitle())
                 .allowFrontMessage(dto.isAllowFrontMessage())
                 .backMessageTitle(dto.getBackMessageTitle())
+                .allowedCustomImageCount(customImageCount)
                 .allowBackMessage(dto.isAllowBackMessage())
                 .allowAdditionalNotes(dto.isAllowAdditionalNotes())
                 .additionalNotesTitle(dto.getAdditionalNotesTitle())
@@ -223,6 +229,7 @@ public class ProductService {
                 .aboutPackaging(product.getAboutPackaging())
                 .hidePrice(product.isHidePrice())
                 .isHidden(product.isHidden())
+                .allowedCustomImageCount(product.getAllowedCustomImageCount())
                 .frontMessageTitle(product.getFrontMessageTitle())
                 .allowFrontMessage(product.isAllowFrontMessage())
                 .backMessageTitle(product.getBackMessageTitle())
@@ -257,7 +264,12 @@ public class ProductService {
         if (trimmedOldVideo != null && !Objects.equals(trimmedOldVideo, trimmedNewVideo)) {
             s3Service.deleteFileFromS3(trimmedOldVideo);
         }
-
+        int updatedImageCount = resolveAllowedCustomImageCount(
+                request.isAllowImageUpload(),
+                request.getAllowedCustomImageCount()
+        );
+        product.setAllowImageUpload(request.isAllowImageUpload());
+        product.setAllowedCustomImageCount(updatedImageCount);
         product.setTitle(request.getTitle());
         product.setDescription(request.getDescription());
         product.setVideoUrl(trimmedNewVideo);
@@ -520,5 +532,15 @@ public class ProductService {
                 .secondaryImg(secondaryImgDto)
                 .allProVariants(colorVariantDtos)
                 .build();
+    }
+
+    private int resolveAllowedCustomImageCount(boolean allowImageUpload, Integer requestedCount) {
+        if (!allowImageUpload) {
+            return 0;
+        }
+        if (requestedCount == null || requestedCount <= 0) {
+            return 1;
+        }
+        return requestedCount;
     }
 }
