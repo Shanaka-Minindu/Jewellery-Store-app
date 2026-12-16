@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { Calendar, X } from "lucide-react";
+import { Calendar, CheckCircle2, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminOrdersStore } from "@/store/useAdminOrdersStore";
 import { OrderRow } from "./OrderRow";
@@ -20,11 +20,16 @@ export const DeliveredOrders: React.FC = () => {
 
   const dateInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const handleRefresh = () => {
     fetchDeliveredOrders(deliveredDateFilter).catch((err) => {
       const msg = err instanceof Error ? err.message : "Failed to load delivered orders";
       toast.error(msg);
     });
+  };
+
+  useEffect(() => {
+    handleRefresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deliveredDateFilter, fetchDeliveredOrders]);
 
   const handleOpenDatePicker = () => {
@@ -39,86 +44,124 @@ export const DeliveredOrders: React.FC = () => {
   };
 
   return (
-    <div className="p-6 sm:p-10 space-y-6">
-      {/* Header Row with Title & Calendar Date Filter */}
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-bold underline underline-offset-4 text-[#111111]">
-          Delivered Orders
-        </h1>
-
-        <div className="relative flex items-center gap-2">
-          {deliveredDateFilter && (
-            <div className="flex items-center gap-1.5 rounded-full bg-[#ECECEC] px-3.5 py-1.5 text-xs font-semibold text-[#111111]">
-              <span>{deliveredDateFilter}</span>
-              <button
-                type="button"
-                onClick={() => setDeliveredDateFilter("")}
-                aria-label="Clear date filter"
-                className="p-0.5 rounded-full hover:bg-black/10 transition-colors cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+    <div className="min-h-screen bg-gray-50/60">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+                Delivered Orders
+              </h1>
+              {!isLoadingDelivered && (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-xs font-bold text-emerald-700 tabular-nums">
+                  {deliveredOrders.length}
+                </span>
+              )}
             </div>
-          )}
+            <p className="text-xs sm:text-sm text-gray-500">
+              Completed shipments with courier tracking and delivery service records.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleOpenDatePicker}
-            aria-label="Filter delivered orders by date"
-            title="Filter by date"
-            className="p-2 rounded-lg text-[#111111] hover:bg-black/5 transition-colors cursor-pointer"
-          >
-            <Calendar className="w-6 h-6 stroke-[2]" />
-          </button>
+          <div className="relative flex items-center gap-2">
+            {deliveredDateFilter && (
+              <div className="flex items-center gap-1.5 rounded-xl bg-white border border-gray-200 px-3.5 py-2 text-xs font-semibold text-gray-800 shadow-2xs">
+                <span>{deliveredDateFilter}</span>
+                <button
+                  type="button"
+                  onClick={() => setDeliveredDateFilter("")}
+                  aria-label="Clear date filter"
+                  className="p-0.5 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
-          <input
-            ref={dateInputRef}
-            type="date"
-            value={deliveredDateFilter}
-            onChange={(e) => setDeliveredDateFilter(e.target.value)}
-            aria-label="Select delivered order date"
-            className="sr-only"
-          />
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleOpenDatePicker}
+              aria-label="Filter delivered orders by date"
+              title="Filter by date"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 px-3.5 py-2.5 text-xs font-semibold text-gray-800 shadow-2xs transition-colors cursor-pointer"
+            >
+              <Calendar className="w-4 h-4 text-gray-700" />
+              <span className="hidden sm:inline">Filter Date</span>
+            </button>
 
-      {/* Table Column Headings */}
-      <div className="hidden sm:grid grid-cols-6 px-6 text-sm font-bold text-[#111111]">
-        <span>Order Id</span>
-        <span className="text-center">Order Qty</span>
-        <span className="text-center">Date</span>
-        <span className="text-center">Time</span>
-        <span className="text-center">Price</span>
-        <span className="text-right">Payment Status</span>
-      </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isLoadingDelivered}
+              aria-label="Refresh delivered orders"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 px-3.5 py-2.5 text-xs font-semibold text-gray-800 shadow-2xs transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${isLoadingDelivered ? "animate-spin" : ""}`}
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
 
-      {/* Orders List */}
-      {isLoadingDelivered ? (
-        <div className="py-12 text-center text-sm text-gray-500">
-          Loading delivered orders...
-        </div>
-      ) : deliveredOrders.length === 0 ? (
-        <div className="py-12 text-center text-sm text-gray-500">
-          {deliveredDateFilter
-            ? `No delivered orders found for ${deliveredDateFilter}.`
-            : "No delivered orders found."}
-        </div>
-      ) : (
-        <div className="space-y-3.5">
-          {deliveredOrders.map((order) => (
-            <OrderRow
-              key={order.id}
-              order={order}
-              onSelect={(clickedOrder) => setSelectedOrder(clickedOrder)}
+            <input
+              ref={dateInputRef}
+              type="date"
+              value={deliveredDateFilter}
+              onChange={(e) => setDeliveredDateFilter(e.target.value)}
+              aria-label="Select delivered order date"
+              className="sr-only"
             />
-          ))}
+          </div>
         </div>
-      )}
 
-      <DetailedOrderView
-        order={selectedOrder}
-        onClose={() => setSelectedOrder(null)}
-      />
+        <div className="hidden sm:grid grid-cols-12 px-6 py-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+          <span className="col-span-2">Order ID</span>
+          <span className="col-span-2 text-center">Order Qty</span>
+          <span className="col-span-2 text-center">Date</span>
+          <span className="col-span-2 text-center">Time</span>
+          <span className="col-span-2 text-center">Total Price</span>
+          <span className="col-span-2 text-right">Payment Status</span>
+        </div>
+
+        {isLoadingDelivered ? (
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-16 rounded-2xl bg-white border border-gray-200/70 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : deliveredOrders.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-gray-200/80 p-12 text-center space-y-2">
+            <CheckCircle2 className="w-9 h-9 text-gray-400 mx-auto" />
+            <p className="text-sm font-semibold text-gray-900">
+              {deliveredDateFilter
+                ? `No delivered orders found for ${deliveredDateFilter}`
+                : "No delivered orders found"}
+            </p>
+            <p className="text-xs text-gray-500">
+              {deliveredDateFilter
+                ? "Try clearing the selected date filter to view all delivered orders."
+                : "Completed deliveries will appear here."}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {deliveredOrders.map((order) => (
+              <OrderRow
+                key={order.id}
+                order={order}
+                onSelect={(clickedOrder) => setSelectedOrder(clickedOrder)}
+              />
+            ))}
+          </div>
+        )}
+
+        <DetailedOrderView
+          order={selectedOrder}
+          onClose={() => setSelectedOrder(null)}
+        />
+      </div>
     </div>
   );
 };

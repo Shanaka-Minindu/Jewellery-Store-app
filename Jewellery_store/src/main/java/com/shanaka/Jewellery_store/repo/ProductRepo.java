@@ -34,4 +34,12 @@ public interface ProductRepo extends JpaRepository<Product, Long>, JpaSpecificat
             @Param("categoryId") Long categoryId,
             @Param("excludeProductId") Long excludeProductId
     );
+
+    @Query(
+            "SELECT p FROM Product p " +
+                    "WHERE p.isHidden = false " +
+                    "AND LOWER(p.title) LIKE LOWER(CONCAT('%', :title, '%')) " +
+                    "ORDER BY p.id DESC"
+    )
+    List<Product> searchProductsByTitleOnly(@Param("title") String title);
 }

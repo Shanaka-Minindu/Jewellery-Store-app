@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Minus, User } from 'lucide-react';
@@ -21,15 +21,20 @@ export const NavDrawer: React.FC = () => {
 
   const [categories, setCategories] = useState<CategoryResDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+
+  const closeTimerRef = useRef<number | null>(null);
+  const openedAtRef = useRef<number>(0);
+
   const safeCategories = Array.isArray(categories) ? categories : [];
-  // Fetch categories when drawer opens
+
   useEffect(() => {
     if (isNavOpen) {
+      openedAtRef.current = Date.now();
       const loadCategories = async () => {
         setIsLoading(true);
         try {
           const data = await categoryService.fetchCategories();
-  setCategories(Array.isArray(data) ? data : []);
+          setCategories(Array.isArray(data) ? data : []);
         } catch (error) {
           console.error('Failed to load categories', error);
         } finally {
@@ -40,7 +45,33 @@ export const NavDrawer: React.FC = () => {
     }
   }, [isNavOpen]);
 
-  // Filter subcategories by gender matching your backend data structure
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDrawerMouseEnter = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const handleDrawerMouseLeave = () => {
+    if (Date.now() - openedAtRef.current < 250) return;
+
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      clearGender();
+      closeNavModal();
+    }, 200);
+  };
+
   const menCategories = safeCategories.filter(
     (cat) => cat.gender === 'MALE' || cat.gender === 'UNISEX'
   );
@@ -73,7 +104,10 @@ export const NavDrawer: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 0.5 }}
             exit={{ opacity: 0 }}
-            onClick={closeNavModal}
+            onClick={() => {
+              clearGender();
+              closeNavModal();
+            }}
             className="fixed inset-0 bg-black cursor-pointer"
           />
 
@@ -82,7 +116,9 @@ export const NavDrawer: React.FC = () => {
             initial={{ x: '-100%' }}
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
-            transition={{ type: 'tween', duration: 0.3 }}
+            transition={{ type: 'tween', duration: 0.25 }}
+            onMouseEnter={handleDrawerMouseEnter}
+            onMouseLeave={handleDrawerMouseLeave}
             className="relative w-full max-w-md bg-white h-full shadow-2xl z-10 flex flex-col justify-between overflow-y-auto"
           >
             <div>
@@ -92,6 +128,7 @@ export const NavDrawer: React.FC = () => {
                   MENU
                 </span>
                 <button
+                  type="button"
                   onClick={() => {
                     clearGender();
                     closeNavModal();
@@ -123,6 +160,7 @@ export const NavDrawer: React.FC = () => {
                 {/* Mens Collapsible Section */}
                 <div className="border-b border-gray-200 py-4">
                   <button
+                    type="button"
                     onClick={handleToggleMen}
                     className="w-full flex items-center justify-between text-left group/btn cursor-pointer"
                   >
@@ -158,7 +196,10 @@ export const NavDrawer: React.FC = () => {
                             <Link
                               key={cat.id}
                               href={`/store/MEN?category=${cat.id}`}
-                              onClick={closeNavModal}
+                              onClick={() => {
+                                clearGender();
+                                closeNavModal();
+                              }}
                               className="group/subitem inline-block w-fit relative text-[15px] font-medium text-gray-950 py-1 transition-colors"
                             >
                               <span className="transition-opacity group-hover/subitem:opacity-70">
@@ -176,6 +217,7 @@ export const NavDrawer: React.FC = () => {
                 {/* Womens Collapsible Section */}
                 <div className="border-b border-gray-200 py-4">
                   <button
+                    type="button"
                     onClick={handleToggleWomen}
                     className="w-full flex items-center justify-between text-left group/btn cursor-pointer"
                   >
@@ -211,7 +253,10 @@ export const NavDrawer: React.FC = () => {
                             <Link
                               key={cat.id}
                               href={`/store/WOMEN?category=${cat.id}`}
-                              onClick={closeNavModal}
+                              onClick={() => {
+                                clearGender();
+                                closeNavModal();
+                              }}
                               className="group/subitem inline-block w-fit relative text-[15px] font-medium text-gray-950 py-1 transition-colors"
                             >
                               <span className="transition-opacity group-hover/subitem:opacity-70">
@@ -230,7 +275,10 @@ export const NavDrawer: React.FC = () => {
                 <div className="border-b border-gray-200 py-4">
                   <Link
                     href="/store/latest"
-                    onClick={closeNavModal}
+                    onClick={() => {
+                      clearGender();
+                      closeNavModal();
+                    }}
                     className="group/item inline-block relative py-1"
                   >
                     <span className="transition-opacity group-hover/item:opacity-75">LATEST DROP</span>
@@ -242,7 +290,10 @@ export const NavDrawer: React.FC = () => {
                 <div className="py-4">
                   <Link
                     href="/store/sale"
-                    onClick={closeNavModal}
+                    onClick={() => {
+                      clearGender();
+                      closeNavModal();
+                    }}
                     className="group/item inline-block relative py-1"
                   >
                     <span className="transition-opacity group-hover/item:opacity-75">FLASH SALE</span>
@@ -256,7 +307,10 @@ export const NavDrawer: React.FC = () => {
             <div className="px-6 py-6 border-t border-gray-200">
               <Link
                 href="/account/login"
-                onClick={closeNavModal}
+                onClick={() => {
+                  clearGender();
+                  closeNavModal();
+                }}
                 className="group/login inline-flex items-center gap-3 text-sm tracking-wide text-gray-900 relative"
               >
                 <User className="w-5 h-5 stroke-[1.5]" />

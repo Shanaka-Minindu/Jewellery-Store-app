@@ -543,4 +543,52 @@ public class ProductService {
         }
         return requestedCount;
     }
+
+    @Transactional(readOnly = true)
+    public List<ProductSearchItemDto> searchProductsByTitle(String query) {
+        String trimmed = query != null ? query.trim() : "";
+        if (trimmed.isEmpty()) {
+            return List.of();
+        }
+
+        return productRepo.searchProductsByTitleOnly(trimmed).stream()
+                .filter(p -> !p.isHidden() && p.getTitle() != null)
+                .limit(12)
+                .map(this::toSearchItemDto)
+                .toList();
+    }
+    private ProductSearchItemDto toSearchItemDto(Product product) {
+        String imageUrl = null;
+        BigDecimal minPrice = BigDecimal.ZERO;
+
+        if (product.getVariants() != null) {
+            for (ProductColorVariant cv : product.getVariants()) {
+                if (imageUrl == null && cv.getImages() != null && !cv.getImages().isEmpty()) {
+                    imageUrl = cv.getImages().stream()
+                            .filter(ProductImage::isPrimary)
+                            .map(ProductImage::getImageUrl)
+                            .findFirst()
+                            .orElse(cv.getImages().get(0).getImageUrl());
+                }
+
+                if (cv.getSizeVariants() != null) {
+                    for (ProductSizeVariant sv : cv.getSizeVariants()) {
+                        BigDecimal effective = sv.getSellingPrice();
+                        if (effective != null && (minPrice.compareTo(BigDecimal.ZERO) == 0 || effective.compareTo(minPrice) < 0)) {
+                            minPrice = effective;
+                        }
+                    }
+                }
+            }
+        }
+
+        return ProductSearchItemDto.builder()
+                .id(product.getId())
+                .title(product.getTitle())
+                .productFor(product.getProductFor() != null ? product.getProductFor().name() : "UNISEX")
+                .imageUrl(imageUrl)
+                .price(minPrice)
+                .hidePrice(product.isHidePrice())
+                .build();
+    }
 }

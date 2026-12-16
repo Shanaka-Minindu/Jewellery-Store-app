@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useCartStore } from '@/store/useCartStore';
 import { CartItem } from '@/types/product';
 import { Trash2, X, Plus, Minus } from 'lucide-react';
@@ -28,8 +28,40 @@ export const CartDrawer = () => {
   const { items, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity } = useCartStore();
   const router = useRouter();
 
+  const closeTimerRef = useRef<number | null>(null);
+  const openedAtRef = useRef<number>(0);
+
   const totalPrice = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const totalItemsCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
+  useEffect(() => {
+    if (isCartOpen) {
+      openedAtRef.current = Date.now();
+    }
+    return () => {
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, [isCartOpen]);
+
+  const handleDrawerMouseEnter = () => {
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const handleDrawerMouseLeave = () => {
+    if (Date.now() - openedAtRef.current < 250) return;
+
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setIsCartOpen(false);
+    }, 200);
+  };
 
   const handleCheckout = () => {
     setIsCartOpen(false);
@@ -52,7 +84,11 @@ export const CartDrawer = () => {
 
   return (
     <Drawer swipeDirection="right" open={isCartOpen} onOpenChange={setIsCartOpen}>
-      <DrawerContent className="h-screen max-h-dvh bg-white p-6 flex flex-col sm:w-[450px] overflow-hidden">
+      <DrawerContent
+        onMouseEnter={handleDrawerMouseEnter}
+        onMouseLeave={handleDrawerMouseLeave}
+        className="h-screen max-h-dvh bg-white p-6 flex flex-col sm:w-[450px] overflow-hidden"
+      >
         {/* Top Header */}
         <DrawerHeader className="shrink-0 flex flex-row justify-between items-center border-b border-gray-200 pb-4 px-0 pt-0">
           <DrawerTitle className="text-base font-bold tracking-wider uppercase text-gray-900">
@@ -83,7 +119,8 @@ export const CartDrawer = () => {
             {items.map((item) => {
               const pkg = item.packageOption;
               const pkgPrice = Number(pkg?.packagePrice ?? 0);
-              const pkgLabel = pkg?.optionName ?? (pkg as { packageName?: string } | undefined)?.packageName;
+              const pkgLabel =
+                pkg?.optionName ?? (pkg as { packageName?: string } | undefined)?.packageName;
               const itemKey = `${item.variantId}-${pkg?.packageOptionId ?? 'default'}`;
 
               return (

@@ -95,4 +95,10 @@ public class ProductController {
         return ResponseEntity.ok(productService.getRandom10Products(gender, categoryId, excludeProductId));
     }
 
+    @GetMapping("/products/search")
+    public ResponseEntity<List<ProductSearchItemDto>> searchProductsByTitle(
+            @RequestParam(name = "q", defaultValue = "") String query
+    ) {
+        return ResponseEntity.ok(productService.searchProductsByTitle(query));
+    }
 }

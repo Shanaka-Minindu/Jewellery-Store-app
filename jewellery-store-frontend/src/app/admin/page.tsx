@@ -1,9 +1,8 @@
-import React from 'react'
+import { AdminDashboardPage } from "@/components/ui/admin/AdminDashboardPage";
+import React from "react";
 
-const AdimPage = () => {
-  return (
-    <div>AdimPage</div>
-  )
+export const instant = false;
+
+export default function DashboardPage() {
+  return <AdminDashboardPage />;
 }
-
-export default AdimPage

@@ -21,4 +21,7 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
 
     List<Order> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<Order> findByPhoneOrderByCreatedAtDesc(String phone);
+    long countByOrderStatus(OrderStatus orderStatus);
+
+
 }

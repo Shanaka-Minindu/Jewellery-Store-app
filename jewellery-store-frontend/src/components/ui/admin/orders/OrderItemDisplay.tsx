@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Download, ExternalLink, ImageOff } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  ImageOff,
+  MessageSquareText,
+  Package,
+  Sparkles,
+} from "lucide-react";
 
 export interface OrderItemDisplayData {
   id: number | string;
@@ -134,50 +143,59 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
   };
 
   return (
-    <div className="rounded-3xl bg-[#F4F4F4] px-5 py-4 sm:px-7 sm:py-5 text-[#111111]">
+    <div className="rounded-3xl bg-white border border-gray-200/90 shadow-2xs px-5 py-4 sm:px-7 sm:py-6 text-gray-900 transition-colors">
       {/* Header Row (Always visible; toggles expand/collapse) */}
       <button
         type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
         aria-expanded={isExpanded}
-        className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+        className="w-full flex items-center justify-between gap-4 text-left cursor-pointer group"
       >
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-1 min-w-0">
-          <span className="text-[15px] font-bold underline underline-offset-4 text-black shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+          <span className="inline-flex items-center rounded-full bg-gray-900 text-white text-xs font-bold px-3 py-1 shrink-0">
             {itemNumberLabel}
           </span>
 
-          <div className="flex items-center gap-2 text-sm text-[#111111] min-w-0">
-            <span className="shrink-0">Item Code</span>
-            <span className="shrink-0">:</span>
-            <span className="font-medium truncate">{item.itemCode || "-"}</span>
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 min-w-0">
+            <span>Item Code:</span>
+            <span className="font-mono font-semibold text-gray-900 bg-gray-100 px-2 py-0.5 rounded-md truncate">
+              {item.itemCode || "-"}
+            </span>
           </div>
 
+          {hasAnyCustomization && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 shrink-0">
+              <Sparkles className="w-3 h-3" />
+              <span>Customized</span>
+            </span>
+          )}
+
           {!isExpanded && (
-            <div className="flex items-center gap-2 text-sm text-[#111111] min-w-0">
-              <span className="shrink-0">Product name</span>
-              <span className="shrink-0">:</span>
-              <span className="font-medium truncate">{item.productName}</span>
+            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 min-w-0">
+              <span className="font-semibold text-gray-900 truncate">
+                {item.productName}
+              </span>
+              <span className="text-gray-400">×{item.quantity}</span>
             </div>
           )}
         </div>
 
-        <span className="shrink-0 p-1 text-black">
+        <span className="shrink-0 p-1.5 rounded-xl text-gray-500 group-hover:text-gray-900 group-hover:bg-gray-100 transition-colors">
           {isExpanded ? (
-            <ChevronUp className="w-5 h-5 stroke-[2.5]" />
+            <ChevronUp className="w-5 h-5" />
           ) : (
-            <ChevronDown className="w-5 h-5 stroke-[2.5]" />
+            <ChevronDown className="w-5 h-5" />
           )}
         </span>
       </button>
 
       {/* Expanded Body */}
       {isExpanded && (
-        <div className="mt-4">
+        <div className="mt-5 pt-5 border-t border-gray-100 space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Thumbnail */}
             <div className="lg:col-span-2 flex justify-center lg:justify-start">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-white border border-black/5 shrink-0 flex items-center justify-center">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl overflow-hidden bg-gray-50 border border-gray-200/80 shrink-0 flex items-center justify-center">
                 {item.productImage ? (
                   <img
                     src={item.productImage}
@@ -191,59 +209,66 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
             </div>
 
             {/* Middle Product & Variant Details */}
-            <div className="lg:col-span-5 space-y-2 text-[14px] text-[#111111]">
+            <div className="lg:col-span-5 rounded-2xl bg-gray-50/80 border border-gray-200/70 p-4 space-y-2 text-xs sm:text-sm text-gray-700">
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Item Code</span>
-                <span>:</span>
-                <span className="font-medium break-all">{item.itemCode || "-"}</span>
+                <span className="text-gray-500">Item Code</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-mono font-semibold text-gray-900 break-all">
+                  {item.itemCode || "-"}
+                </span>
               </div>
 
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Product name</span>
-                <span>:</span>
-                <span className="font-medium">{item.productName}</span>
+                <span className="text-gray-500">Product name</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-semibold text-gray-900">{item.productName}</span>
               </div>
 
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Variant Color</span>
-                <span>:</span>
-                <span className="font-medium">{item.variantColor || "-"}</span>
+                <span className="text-gray-500">Variant Color</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-medium text-gray-900">{item.variantColor || "-"}</span>
               </div>
 
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Variant Size</span>
-                <span>:</span>
-                <span className="font-medium">{item.variantSize || "-"}</span>
+                <span className="text-gray-500">Variant Size</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-medium text-gray-900">{item.variantSize || "-"}</span>
               </div>
 
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Quantity</span>
-                <span>:</span>
-                <span className="font-medium">{item.quantity}</span>
+                <span className="text-gray-500">Quantity</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-bold text-gray-900 tabular-nums">{item.quantity}</span>
               </div>
 
               <div className="grid grid-cols-[115px_12px_1fr] items-baseline">
-                <span>Product Size</span>
-                <span>:</span>
-                <span className="font-medium">
+                <span className="text-gray-500">Product Size</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-medium text-gray-900">
                   {item.productSize || item.variantSize || "-"}
                 </span>
               </div>
             </div>
 
             {/* Right Price & Packaging */}
-            <div className="lg:col-span-5 space-y-2.5 text-[14px] text-[#111111]">
+            <div className="lg:col-span-5 rounded-2xl bg-gray-50/80 border border-gray-200/70 p-4 space-y-3 text-xs sm:text-sm text-gray-700">
               <div className="grid grid-cols-[125px_12px_1fr] items-baseline">
-                <span>Product Price</span>
-                <span>:</span>
-                <span className="font-medium">{formatCurrency(basePrice)}</span>
+                <span className="text-gray-500">Product Price</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-semibold text-gray-900 tabular-nums">
+                  {formatCurrency(basePrice)}
+                </span>
               </div>
 
               <div className="grid grid-cols-[125px_12px_1fr] items-start">
-                <span className="pt-1">Packaging</span>
-                <span className="pt-1">:</span>
+                <span className="pt-1 text-gray-500 inline-flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-gray-400" />
+                  <span>Packaging</span>
+                </span>
+                <span className="pt-1 text-gray-400">:</span>
                 <div className="flex flex-col items-center w-28">
-                  <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-white border border-black/10 flex items-center justify-center">
+                  <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-white border border-gray-200 flex items-center justify-center shadow-2xs">
                     {item.packageImage ? (
                       <img
                         src={item.packageImage}
@@ -252,27 +277,27 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center p-1 text-center">
-                        <span className="text-[10px] font-bold leading-tight">
+                        <span className="text-[10px] font-bold leading-tight text-gray-700">
                           DEFAULT PACKAGE
                         </span>
                       </div>
                     )}
                     {pkgExtra === 0 && (
-                      <span className="absolute top-1 right-1 rounded-full bg-[#10B981] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                      <span className="absolute top-1 right-1 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                         FREE
                       </span>
                     )}
                   </div>
-                  <span className="mt-1.5 text-xs text-center font-medium text-[#111111] line-clamp-2">
+                  <span className="mt-1.5 text-xs text-center font-medium text-gray-800 line-clamp-2">
                     {item.packageName || "Default"}
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-[125px_12px_1fr] items-baseline">
-                <span>Packaging price</span>
-                <span>:</span>
-                <span className="font-medium">
+                <span className="text-gray-500">Packaging price</span>
+                <span className="text-gray-400">:</span>
+                <span className="font-semibold text-gray-900 tabular-nums">
                   {pkgExtra > 0 ? formatCurrency(pkgExtra) : formatCurrency(0)}
                 </span>
               </div>
@@ -281,7 +306,14 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
 
           {/* Customization Section (Only rendered when at least one customization field exists) */}
           {hasAnyCustomization && (
-            <div className="mt-5 lg:ml-[16.666%] rounded-2xl bg-[#E6E6E6] p-5 sm:p-6">
+            <div className="rounded-2xl bg-violet-50/45 border border-violet-200/70 p-5 sm:p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <MessageSquareText className="w-4 h-4 text-violet-700" />
+                <h4 className="text-xs font-bold uppercase tracking-wider text-violet-900">
+                  Order Customization Details
+                </h4>
+              </div>
+
               <div
                 className={`grid grid-cols-1 ${
                   hasUploadedImages ? "md:grid-cols-12 gap-6" : "gap-4"
@@ -291,12 +323,12 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                 <div
                   className={`${
                     hasUploadedImages ? "md:col-span-6" : "w-full"
-                  } space-y-4 text-[14px] text-[#111111]`}
+                  } space-y-3.5 text-xs sm:text-sm text-gray-800`}
                 >
                   {hasFrontMessage && (
                     <div>
-                      <p className="mb-1.5 font-normal">Message 1 :</p>
-                      <div className="rounded-md bg-white px-3.5 py-2 text-sm text-[#111111] break-words">
+                      <p className="mb-1 text-xs font-semibold text-gray-600">Message 1</p>
+                      <div className="rounded-xl bg-white border border-gray-200/80 px-3.5 py-2.5 text-sm text-gray-900 break-words">
                         {item.frontMessage}
                       </div>
                     </div>
@@ -304,8 +336,8 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
 
                   {hasBackMessage && (
                     <div>
-                      <p className="mb-1.5 font-normal">Message 2 :</p>
-                      <div className="min-h-[76px] rounded-md bg-white px-3.5 py-2.5 text-sm text-[#111111] whitespace-pre-line break-words">
+                      <p className="mb-1 text-xs font-semibold text-gray-600">Message 2</p>
+                      <div className="min-h-[72px] rounded-xl bg-white border border-gray-200/80 px-3.5 py-2.5 text-sm text-gray-900 whitespace-pre-line break-words">
                         {item.backMessage}
                       </div>
                     </div>
@@ -313,16 +345,20 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
 
                   {hasAdditionalNotes && (
                     <div>
-                      <p className="mb-1.5 font-normal">Additional notes</p>
-                      <div className="min-h-[64px] rounded-md bg-white px-3.5 py-2.5 text-sm text-[#111111] whitespace-pre-line break-words">
+                      <p className="mb-1 text-xs font-semibold text-gray-600">
+                        Additional notes
+                      </p>
+                      <div className="min-h-[64px] rounded-xl bg-white border border-gray-200/80 px-3.5 py-2.5 text-sm text-gray-900 whitespace-pre-line break-words">
                         {item.additionalNotes}
                       </div>
                     </div>
                   )}
 
-                  <div className="flex items-center gap-2 pt-1">
-                    <span>Customize price :</span>
-                    <span className="font-medium">{formatCurrency(customExtra)}</span>
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-gray-200/80 px-3.5 py-2 text-xs sm:text-sm">
+                    <span className="text-gray-600">Customize price:</span>
+                    <span className="font-bold text-gray-900 tabular-nums">
+                      {formatCurrency(customExtra)}
+                    </span>
                   </div>
                 </div>
 
@@ -330,10 +366,10 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                 {hasUploadedImages && (
                   <div className="md:col-span-6 flex flex-col">
                     <div className="flex items-center justify-between gap-2 mb-2.5">
-                      <span className="text-[14px] font-medium text-[#111111]">
+                      <span className="text-xs font-semibold text-gray-700">
                         {resolvedUploadedImages.length > 1
-                          ? `Custom Images (${resolvedUploadedImages.length}) :`
-                          : "Image :"}
+                          ? `Custom Images (${resolvedUploadedImages.length})`
+                          : "Uploaded Image"}
                       </span>
 
                       {resolvedUploadedImages.length > 1 && (
@@ -341,7 +377,7 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                           type="button"
                           onClick={handleDownloadAllImages}
                           disabled={downloadingIndex !== null}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white hover:bg-gray-50 border border-black/15 px-3 py-1.5 text-xs font-medium text-[#111111] transition-colors disabled:opacity-50 cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-gray-50 border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-800 transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>
@@ -361,18 +397,18 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                       {resolvedUploadedImages.map((url, imgIdx) => (
                         <div
                           key={`${url}-${imgIdx}`}
-                          className="rounded-xl overflow-hidden bg-white border border-black/10 flex flex-col"
+                          className="rounded-2xl overflow-hidden bg-white border border-gray-200 shadow-2xs flex flex-col"
                         >
-                          <div className="relative w-full h-44 bg-white flex items-center justify-center overflow-hidden">
+                          <div className="relative w-full h-44 bg-gray-50/70 flex items-center justify-center overflow-hidden p-2">
                             <img
                               src={url}
                               alt={`Custom upload ${imgIdx + 1} for ${item.productName}`}
-                              className="w-full h-full object-contain"
+                              className="w-full h-full object-contain rounded-lg"
                             />
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 px-2.5 py-2 border-t border-black/5 bg-gray-50/80">
-                            <span className="text-xs font-medium text-gray-700">
+                          <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-gray-100 bg-white">
+                            <span className="text-xs font-semibold text-gray-700">
                               Image #{imgIdx + 1}
                             </span>
 
@@ -382,7 +418,7 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Open full image in new tab"
-                                className="inline-flex items-center justify-center rounded-md bg-white hover:bg-gray-100 border border-black/15 p-1.5 text-gray-700 transition-colors"
+                                className="inline-flex items-center justify-center rounded-lg bg-gray-50 hover:bg-gray-100 border border-gray-200 p-1.5 text-gray-700 transition-colors"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </a>
@@ -391,7 +427,7 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
                                 type="button"
                                 onClick={() => handleDownloadImage(url, imgIdx)}
                                 disabled={downloadingIndex !== null}
-                                className="inline-flex items-center gap-1 rounded-md bg-white hover:bg-gray-100 border border-black/15 px-2.5 py-1 text-xs font-medium text-[#111111] transition-colors disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-gray-900 hover:bg-gray-800 text-white px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                               >
                                 <Download className="w-3 h-3" />
                                 <span>
@@ -410,9 +446,9 @@ export const OrderItemDisplay: React.FC<OrderItemDisplayProps> = ({
           )}
 
           {/* Footer Total Price */}
-          <div className="mt-5 flex justify-end">
-            <div className="flex items-center gap-2 text-[15px] font-bold text-black">
-              <span>Total price :</span>
+          <div className="pt-2 flex justify-end">
+            <div className="inline-flex items-center gap-2.5 rounded-2xl bg-gray-900 text-white px-4 py-2.5 text-sm font-bold tabular-nums">
+              <span className="text-gray-300 font-medium">Total price:</span>
               <span>{formatCurrency(totalItemPrice)}</span>
             </div>
           </div>

@@ -51,7 +51,9 @@ public class SecurityConfig {
                                 "/api/getColors/**",
                                 "/api/package-categories/**",
                                 "/api/getdiscount/**",
-                                "/api/checkout/**"
+                                "/api/checkout/**",
+                                "/api/carousel/**","/api/products/**"
+
                         ).permitAll()
 
                         // 3. Admin-only endpoints (ADMIN or SUPER_ADMIN)

@@ -50,3 +50,39 @@ export interface PurchasedProductItemDto {
     verified: boolean;
     createdAt: string;
   }
+
+  export interface ReviewCarouselItem {
+    id: number;
+    productId?: number | null;
+    productTitle: string;
+    productFor?: string;
+    reviewerName: string;
+    rating: number;
+    comment: string;
+    verified: boolean;
+    createdAt?: string;
+  }
+  
+  export interface ReviewCarouselData {
+    averageRating: number;
+    totalReviewsCount: number;
+    reviews: ReviewCarouselItem[];
+  }
+  
+  export interface ProductReviewItem {
+    id: number;
+    productId: number;
+    reviewerName: string;
+    rating: number;
+    comment: string;
+    verified: boolean;
+    createdAt?: string;
+  }
+  
+  export interface PaginatedProductReviews {
+    reviews: ProductReviewItem[];
+    pageCount: number;
+    currentPage: number;
+    totalElements: number;
+    averageRating: number;
+  }

@@ -1,9 +1,6 @@
 package com.shanaka.Jewellery_store.controller;
 
-import com.shanaka.Jewellery_store.dto.CreateReviewReqDto;
-import com.shanaka.Jewellery_store.dto.PaginatedReviewResDto;
-import com.shanaka.Jewellery_store.dto.PurchasedProductItemDto;
-import com.shanaka.Jewellery_store.dto.ReviewResDto;
+import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.model.UserPrincipal;
 import com.shanaka.Jewellery_store.service.ReviewService;
 import jakarta.validation.Valid;
@@ -45,5 +42,10 @@ public class ReviewController {
             @RequestParam String phone
     ) {
         return ResponseEntity.ok(reviewService.getPurchasedProductsByPhone(phone));
+    }
+
+    @GetMapping("/reviews/carousel")
+    public ResponseEntity<ReviewCarouselResDto> getReviewsCarousel() {
+        return ResponseEntity.ok(reviewService.getTopReviewsCarousel());
     }
 }

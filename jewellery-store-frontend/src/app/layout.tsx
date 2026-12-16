@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { CartDrawer } from "@/components/CartDrawer";
-import { Header } from "@/components/Header";
+import { NavBar } from "@/components/NavBar";
 import { NavDrawer } from "@/components/NavDrawer";
 import { Footer } from "@/components/Footer";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -22,23 +22,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="light">
-      <body className={`${inter.className} bg-background text-foreground antialiased`}>
+    <html lang="en" className="light bg-white text-neutral-900">
+      <body
+        className={`${inter.className} bg-white text-neutral-900 antialiased min-h-screen overflow-x-hidden`}
+      >
         <CartDrawer />
         <NavDrawer />
         <Toaster position="top-right" richColors />
-        
-        {/* Wrap Header in Suspense to satisfy client-side hooks like usePathname during prerender */}
-        <Suspense fallback={<div className="h-20 bg-transparent" />}>
-        <ScrollToTop />
-          <Header />
-        
-        
 
-        {children}
-        <Footer/>
+        {/* Wrap Header in Suspense to satisfy client-side hooks like usePathname during prerender */}
+        <Suspense fallback={<div className="h-20 bg-white" />}>
+          <ScrollToTop />
+          <NavBar />
+          <main className="bg-white min-h-screen">{children}</main>
+          <Footer />
         </Suspense>
-        
       </body>
     </html>
   );

@@ -1,9 +1,6 @@
 package com.shanaka.Jewellery_store.service;
 
-import com.shanaka.Jewellery_store.dto.CreateReviewReqDto;
-import com.shanaka.Jewellery_store.dto.PaginatedReviewResDto;
-import com.shanaka.Jewellery_store.dto.PurchasedProductItemDto;
-import com.shanaka.Jewellery_store.dto.ReviewResDto;
+import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.model.*;
 import com.shanaka.Jewellery_store.repo.OrderRepo;
 import com.shanaka.Jewellery_store.repo.ProductRepo;
@@ -223,6 +220,65 @@ public class ReviewService {
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewCarouselResDto getTopReviewsCarousel() {
+        List<Review> randomReviews = reviewRepository.findRandomTopReviews();
+
+        List<ReviewCarouselResDto.ReviewCarouselItemDto> items = randomReviews.stream()
+                .map(this::toCarouselItemDto)
+                .toList();
+
+        Double avg = reviewRepository.getOverallAverageRating();
+        double roundedAvg = avg != null ? Math.round(avg * 100.0) / 100.0 : 4.59;
+        long totalCount = reviewRepository.countVisibleReviews();
+
+        return ReviewCarouselResDto.builder()
+                .averageRating(roundedAvg)
+                .totalReviewsCount(totalCount)
+                .reviews(items)
+                .build();
+    }
+
+    private ReviewCarouselResDto.ReviewCarouselItemDto toCarouselItemDto(Review review) {
+        Product product = review.getProduct();
+        String name = review.getReviewerName();
+        if (name == null || name.isBlank()) {
+            if (review.getUser() != null) {
+                name = ((review.getUser().getFirstName() != null ? review.getUser().getFirstName() : "") + " " +
+                        (review.getUser().getLastName() != null ? review.getUser().getLastName() : "")).trim();
+            }
+            if (name == null || name.isBlank()) {
+                name = "Anonymous";
+            }
+        }
+
+        String productTitle = "Product";
+        String productFor = "UNISEX";
+        Long productId = null;
+        if (product != null) {
+            productId = product.getId();
+            productFor = product.getProductFor() != null ? product.getProductFor().name() : "UNISEX";
+            try {
+                var m = product.getClass().getMethod("getTitle");
+                Object val = m.invoke(product);
+                if (val != null) productTitle = val.toString();
+            } catch (Exception ignored) {
+            }
+        }
+
+        return ReviewCarouselResDto.ReviewCarouselItemDto.builder()
+                .id(review.getId())
+                .productId(productId)
+                .productTitle(productTitle)
+                .productFor(productFor)
+                .reviewerName(name)
+                .rating(review.getRating())
+                .comment(review.getComment())
+                .verified(review.isVerified())
+                .createdAt(review.getCreatedAt())
+                .build();
     }
 
 }
