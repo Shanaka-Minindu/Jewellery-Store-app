@@ -1,7 +1,8 @@
 package com.shanaka.Jewellery_store.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
@@ -25,7 +26,8 @@ public class ProductReqDto {
     private List<Long> packageCategoryIds;
 
     @NotNull(message = "Product gender target is required")
-    private Gender productFor;
+    @JsonAlias("productFor")
+    private ForUnder productUnderFor;
 
     @JsonProperty("isHidden")
     private boolean hidden;

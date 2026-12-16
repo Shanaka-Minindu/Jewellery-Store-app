@@ -21,7 +21,7 @@ async function StoreContent({
   const categoryId =
     parsedCategory !== undefined && Number.isFinite(parsedCategory) ? parsedCategory : undefined;
 
-  return <ProductsView gender={gender} initialCategoryId={categoryId} />;
+  return <ProductsView forUnder={gender} initialCategoryId={categoryId} />;
 }
 
 export default function StorePage({

@@ -144,8 +144,8 @@ export const NavBar: React.FC = () => {
           <Link href="/" onClick={() => clearGender()} className="block">
             <div className="relative h-10 w-40 lg:h-11 lg:w-48">
               <Image
-                src="/logo.png"
-                alt="Store Logo"
+                src="/logon.png"
+                alt="Ruby and Rue Logo"
                 fill
                 className="object-contain"
                 priority

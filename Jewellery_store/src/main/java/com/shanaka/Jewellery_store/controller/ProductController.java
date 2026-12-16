@@ -1,7 +1,7 @@
 package com.shanaka.Jewellery_store.controller;
 
 import com.shanaka.Jewellery_store.dto.*;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import com.shanaka.Jewellery_store.model.Product;
 import com.shanaka.Jewellery_store.service.ProductService;
 import jakarta.validation.Valid;
@@ -63,7 +63,6 @@ public class ProductController {
     @GetMapping("/admin/products/{productId}")
    // @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DetailedProductView> getProductByIdForAdmin(@PathVariable Integer productId) {
-        System.out.println(productService.getProductById(Long.valueOf(productId), true));
         return new ResponseEntity<>(productService.getProductById(Long.valueOf(productId), true), HttpStatus.OK);
     }
 
@@ -82,17 +81,16 @@ public class ProductController {
 
     @DeleteMapping("/admin/products/{productId}")
     public ResponseEntity<Void> productDelete(@PathVariable Integer productId){
-        System.out.println(productId);
         productService.deleteProduct(Long.valueOf(productId));
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
     @GetMapping("/products/random")
     public ResponseEntity<List<AllProductResDto>> getRandom10Products(
-            @RequestParam Gender gender,
+            @RequestParam ForUnder forUnder,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long excludeProductId) {
-        return ResponseEntity.ok(productService.getRandom10Products(gender, categoryId, excludeProductId));
+        return ResponseEntity.ok(productService.getRandom10Products(forUnder, categoryId, excludeProductId));
     }
 
     @GetMapping("/products/search")

@@ -4,27 +4,28 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { productService } from "@/services/productService";
-import { AllProductResDto, Gender } from "@/types/product";
+import { AllProductResDto, ForUnder } from "@/types/product";
 import { ProductCard } from "../ProductCard";
 
 
 interface ProductItemSectionProps {
   title?: string;
-  gender?: Gender;
+  forUnder?: ForUnder;
   categoryId?: number | null;
   excludeProductId?: number | null;
 }
 
-const normalizeGender = (raw?: string): Gender => {
+const normalizeGender = (raw?: string): ForUnder => {
   const upper = raw?.trim().toUpperCase();
   if (upper === "FEMALE" || upper === "WOMEN") return "FEMALE";
   if (upper === "UNISEX") return "UNISEX";
   return "MALE";
 };
 
-const getGenderStoreSlug = (gender: Gender): string => {
-  if (gender === "MALE") return "MEN";
-  if (gender === "FEMALE") return "WOMEN";
+const getForUnderStoreSlug = (forUnder: ForUnder): string => {
+  if (forUnder === "MALE") return "MEN";
+  if (forUnder === "FEMALE") return "WOMEN";
+  if (forUnder === "GIFTS") return "GIFTS";
   return "UNISEX";
 };
 
@@ -37,14 +38,14 @@ const parseEnvCategoryId = (): number | null => {
 
 export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
   title = "OUR BESTSELLERS",
-  gender: genderProp,
+  forUnder: forUnderProps,
   categoryId: categoryIdProp,
   excludeProductId = null,
 }) => {
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const resolvedGender = genderProp ?? normalizeGender(process.env.NEXT_PUBLIC_PRODUCT_SECTION_GENDER);
+  const resolvedGender = forUnderProps ?? normalizeGender(process.env.NEXT_PUBLIC_PRODUCT_SECTION_GENDER);
   const resolvedCategoryId =
     categoryIdProp !== undefined ? categoryIdProp : parseEnvCategoryId();
 
@@ -128,12 +129,12 @@ export const ProductItemSection: React.FC<ProductItemSectionProps> = ({
   };
 
   const handleProductClick = (product: AllProductResDto) => {
-    const slug = getGenderStoreSlug(resolvedGender);
+    const slug = getForUnderStoreSlug(resolvedGender);
     router.push(`/store/${slug}/${product.id}`);
   };
 
   const handleViewAll = () => {
-    const slug = getGenderStoreSlug(resolvedGender);
+    const slug = getForUnderStoreSlug(resolvedGender);
     const query = resolvedCategoryId ? `?categoryId=${resolvedCategoryId}` : "";
     router.push(`/store/${slug}${query}`);
   };

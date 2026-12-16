@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { Trash2, Upload, X, Plus, Package, MessageSquareText, Sparkles, Palette } from "lucide-react";
 import { productFormSchema } from "@/schemas/productSchema";
 import {
-  Gender,
+ ForUnder ,
   MasterColor,
   ProductColorReqDto,
   ProductFormValues,
@@ -78,11 +78,12 @@ const createEmptyColorVariant = (
   sizes: [createEmptySizeEntry(true)],
 });
 
-const matchesProductGender = (itemGender: Gender | string | undefined, selectedGender?: Gender) => {
-  if (!selectedGender) return true;
-  const g = itemGender?.toUpperCase();
-  if (selectedGender === "MALE") return g === "MALE" || g === "UNISEX";
-  if (selectedGender === "FEMALE") return g === "FEMALE" || g === "UNISEX";
+const matchesProductGender = (itemForUnder: ForUnder | string | undefined, selectedProductForUnder?: ForUnder) => {
+  if (!selectedProductForUnder) return true;
+  const g = itemForUnder?.toUpperCase();
+  if (selectedProductForUnder === "MALE") return g === "MALE" || g === "UNISEX";
+  if (selectedProductForUnder === "FEMALE") return g === "FEMALE" || g === "UNISEX";
+  if (selectedProductForUnder === "GIFTS") return g === "GIFTS" 
   return g === "UNISEX";
 };
 
@@ -117,7 +118,7 @@ export const AddProduct: React.FC<AddProductProps> = ({
     },
   });
 
-  const selectedGender = watch("productFor") as Gender | undefined;
+  const selectedProductForUnder = watch("productFor") as ForUnder | undefined;
   const allowFrontMessage = watch("allowFrontMessage");
   const allowBackMessage = watch("allowBackMessage");
   const allowImageUpload = watch("allowImageUpload");
@@ -161,9 +162,9 @@ export const AddProduct: React.FC<AddProductProps> = ({
   const filteredPackageCategories = useMemo(
     () =>
       safePackageCategories.filter((pkg) =>
-        matchesProductGender(pkg.gender, selectedGender)
+        matchesProductGender(pkg.forUnder, selectedProductForUnder)
       ),
-    [safePackageCategories, selectedGender]
+    [safePackageCategories, selectedProductForUnder]
   );
 
   const handleVideoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -217,17 +218,17 @@ export const AddProduct: React.FC<AddProductProps> = ({
   }, []);
 
   const filteredCategories = useMemo(
-    () => categories.filter((cat) => matchesProductGender(cat.gender, selectedGender)),
-    [categories, selectedGender]
+    () => categories.filter((cat) => matchesProductGender(cat.forUnder, selectedProductForUnder)),
+    [categories, selectedProductForUnder]
   );
 
   useEffect(() => {
-    if (!selectedGender) return;
+    if (!selectedProductForUnder) return;
     setValue("categoryId", "" as any);
     setSelectedPackageCategoryIds((prev) =>
       prev.filter((id) => filteredPackageCategories.some((pkg) => pkg.id === id))
     );
-  }, [selectedGender, setValue, filteredPackageCategories]);
+  }, [selectedProductForUnder, setValue, filteredPackageCategories]);
 
   useEffect(() => {
     if (!hasAnyCustomMessage) {
@@ -525,35 +526,35 @@ export const AddProduct: React.FC<AddProductProps> = ({
   ? Math.max(1, Math.min(20, Math.floor(Number(formValues.allowedCustomImageCount || 1))))
   : 0;
 
-if (imageUploadAllow && customImageCount < 1) {
-  toast.error("Please enter a valid allowed image count (at least 1).");
-  return;
-}
+  if (imageUploadAllow && customImageCount < 1) {
+    toast.error("Please enter a valid allowed image count (at least 1).", { id: toastId });
+    return;
+  }
 
-      const payload: ProductReqDto = {
-        title: formValues.title.trim(),
-        description: formValues.description?.trim() || undefined,
-        videoUrl: finalVideoUrl,
-        productFor: formValues.productFor,
-        isNewArrival: Boolean(formValues.isNewArrival),
-        hidePrice: Boolean(formValues.hidePrice),
-        isHidden: Boolean(formValues.isHidden),
-        allowFrontMessage: frontAllowed,
-        allowBackMessage: backAllowed,
-        allowImageUpload: imageUploadAllow,
-        allowedCustomImageCount: customImageCount,
-        allowAdditionalNotes: additionalNotesAllow,
-        frontMessageTitle: frontAllowed ? formValues.frontMessageTitle?.trim() : undefined,
-        backMessageTitle: backAllowed ? formValues.backMessageTitle?.trim() : undefined,
-        uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() : undefined,
-        additionalNotesTitle: additionalNotesAllow ? formValues.additionalNotesTitle?.trim() : undefined,
-        aboutPackaging: anyPersonalization ? formValues.aboutPackaging?.trim() : undefined,
-        customMessagePrice: parsedMessagePrice,
-        categoryId: Number(formValues.categoryId),
-        packageCategoryIds: selectedPackageCategoryIds,
-        colors: formattedColors,
-      };
-
+  const payload = {
+    title: formValues.title.trim(),
+    description: formValues.description?.trim() || undefined,
+    videoUrl: finalVideoUrl,
+    productFor: formValues.productFor,
+    productUnderFor: formValues.productFor,
+    isNewArrival: Boolean(formValues.isNewArrival),
+    hidePrice: Boolean(formValues.hidePrice),
+    isHidden: Boolean(formValues.isHidden),
+    allowFrontMessage: frontAllowed,
+    allowBackMessage: backAllowed,
+    allowImageUpload: imageUploadAllow,
+    allowedCustomImageCount: customImageCount,
+    allowAdditionalNotes: additionalNotesAllow,
+    frontMessageTitle: frontAllowed ? formValues.frontMessageTitle?.trim() : undefined,
+    backMessageTitle: backAllowed ? formValues.backMessageTitle?.trim() : undefined,
+    uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() : undefined,
+    additionalNotesTitle: additionalNotesAllow ? formValues.additionalNotesTitle?.trim() : undefined,
+    aboutPackaging: anyPersonalization ? formValues.aboutPackaging?.trim() : undefined,
+    customMessagePrice: parsedMessagePrice,
+    categoryId: Number(formValues.categoryId),
+    packageCategoryIds: selectedPackageCategoryIds,
+    colors: formattedColors,
+  } as ProductReqDto;
       await onSubmitAction(payload);
       toast.success("Product created successfully!", { id: toastId });
     } catch (error: any) {
@@ -632,6 +633,7 @@ if (imageUploadAllow && customImageCount < 1) {
                 <option value="MALE">Male</option>
                 <option value="FEMALE">Female</option>
                 <option value="UNISEX">Unisex</option>
+                <option value="GIFTS">Gifts</option>
               </select>
               {errors.productFor && (
                 <p className="text-xs text-rose-600 mt-1">{errors.productFor.message}</p>
@@ -645,15 +647,15 @@ if (imageUploadAllow && customImageCount < 1) {
               <select
                 {...register("categoryId")}
                 defaultValue=""
-                disabled={!selectedGender}
+                disabled={!selectedProductForUnder}
                 className="w-full px-4 py-3 bg-white border border-indigo-200 rounded-xl text-gray-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-100 disabled:text-gray-400"
               >
                 <option value="" disabled>
-                  {selectedGender ? "Select category..." : "Select Product For first..."}
+                  {selectedProductForUnder ? "Select category..." : "Select Product For first..."}
                 </option>
                 {filteredCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
-                    {cat.title} ({cat.gender})
+                    {cat.title} ({cat.forUnder})
                   </option>
                 ))}
               </select>
@@ -703,14 +705,14 @@ if (imageUploadAllow && customImageCount < 1) {
                 2. Allowed Package Categories :
               </h3>
             </div>
-            {selectedGender && (
+            {selectedProductForUnder && (
               <span className="rounded-full bg-purple-100 px-3 py-0.5 text-xs font-semibold text-purple-800">
-                {selectedGender === "UNISEX" ? "UNISEX" : `${selectedGender} & UNISEX`} collections
+                {selectedProductForUnder === "UNISEX" ? "UNISEX" : `${selectedProductForUnder} & UNISEX`} collections
               </span>
             )}
           </div>
 
-          {!selectedGender ? (
+          {!selectedProductForUnder ? (
             <p className="text-xs text-gray-500 py-2">
               Select a target gender (&ldquo;Product For&rdquo;) above to view matching package categories.
             </p>
@@ -741,7 +743,7 @@ if (imageUploadAllow && customImageCount < 1) {
                       <div className="truncate">
                         <p className="text-sm font-semibold text-gray-900 truncate">{pkg.title}</p>
                         <p className="text-[11px] text-purple-700/80">
-                          {pkg.gender} · {pkg.options?.length ?? 0} options
+                          {pkg.forUnder} · {pkg.options?.length ?? 0} options
                         </p>
                       </div>
                     </div>

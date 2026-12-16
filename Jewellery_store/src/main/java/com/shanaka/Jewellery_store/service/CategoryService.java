@@ -3,7 +3,7 @@ package com.shanaka.Jewellery_store.service;
 import com.shanaka.Jewellery_store.dto.CategoryReqDto;
 import com.shanaka.Jewellery_store.dto.CategoryResDto;
 import com.shanaka.Jewellery_store.model.Category;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import com.shanaka.Jewellery_store.repo.CategoryRepo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -23,7 +23,7 @@ public class CategoryService {
     public Category createCategory(CategoryReqDto catData){
         Category newCate = Category.builder()
                 .name(catData.getTitle())
-                .targetGender(catData.getGender())
+                .forUnder(catData.getForUnder())
                 .build();
         return categoryRepo.save(newCate);
     }

@@ -3,7 +3,7 @@ package com.shanaka.Jewellery_store.service;
 import com.shanaka.Jewellery_store.dto.PackageCategoryReqDto;
 import com.shanaka.Jewellery_store.dto.PackageCategoryResDto;
 import com.shanaka.Jewellery_store.dto.PackageOptionDto;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import com.shanaka.Jewellery_store.model.PackageCategory;
 import com.shanaka.Jewellery_store.model.PackageOption;
 import com.shanaka.Jewellery_store.repo.PackageCategoryRepo;
@@ -24,13 +24,13 @@ public class PackageCategoryService {
     private final S3Service s3Service;
 
     @Transactional(readOnly = true)
-    public List<PackageCategoryResDto> getAllCategories(Gender genderFilter) {
+    public List<PackageCategoryResDto> getAllCategories(ForUnder forUnderFilter) {
         List<PackageCategory> categories;
-        if (genderFilter != null) {
-            List<Gender> allowedGenders = (genderFilter == Gender.UNISEX)
-                    ? List.of(Gender.UNISEX)
-                    : List.of(genderFilter, Gender.UNISEX);
-            categories = packageCategoryRepo.findByGenderIn(allowedGenders);
+        if (forUnderFilter != null) {
+            List<ForUnder> allowedGenders = (forUnderFilter == ForUnder.UNISEX)
+                    ? List.of(ForUnder.UNISEX)
+                    : List.of(forUnderFilter, ForUnder.UNISEX);
+            categories = packageCategoryRepo.findByForUnderIn(allowedGenders);
         } else {
             categories = packageCategoryRepo.findAll();
         }
@@ -42,13 +42,13 @@ public class PackageCategoryService {
         if (req.getTitle() == null || req.getTitle().isBlank()) {
             throw new IllegalArgumentException("Category title is required");
         }
-        if (req.getGender() == null) {
+        if (req.getForUnder() == null) {
             throw new IllegalArgumentException("Gender is required");
         }
 
         PackageCategory category = PackageCategory.builder()
                 .title(req.getTitle().trim())
-                .gender(req.getGender())
+                .forUnder(req.getForUnder())
                 .build();
 
         if (req.getOptions() != null) {
@@ -90,7 +90,7 @@ public class PackageCategoryService {
         }
 
         category.setTitle(req.getTitle().trim());
-        category.setGender(req.getGender());
+        category.setForUnder(req.getForUnder());
 
         List<Long> incomingIds = incomingDtos.stream()
                 .map(PackageOptionDto::getId)
@@ -149,7 +149,7 @@ public class PackageCategoryService {
         return PackageCategoryResDto.builder()
                 .id(entity.getId())
                 .title(entity.getTitle())
-                .gender(entity.getGender())
+                .forUnder(entity.getForUnder())
                 .productCount(0)
                 .options(optionDtos)
                 .build();

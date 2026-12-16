@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import {
-  Gender,
+  ForUnder,
   ProductCustomizations,
   ProductPriceBreakdown,
   SelectedPackageInfo,
@@ -12,7 +12,7 @@ import {
 export interface BuyNowItem {
   productId: number;
   productTitle: string;
-  gender?: Gender;
+  forUnder?: ForUnder;
   variantId: number;
   colorVariantId?: number;
   colorName: string;

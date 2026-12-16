@@ -4,7 +4,7 @@ export const productFormSchema = z
   .object({
     title: z.string().min(1, "Product title is required"),
     description: z.string().optional(),
-    productFor: z.enum(["MALE", "FEMALE", "UNISEX"], {
+    productFor: z.enum(["MALE", "FEMALE", "UNISEX","GIFTS"], {
       message: "Please select a target gender",
     }),
     categoryId: z.coerce.number().min(1, "Category is required"),

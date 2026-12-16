@@ -259,7 +259,7 @@ public class ReviewService {
         Long productId = null;
         if (product != null) {
             productId = product.getId();
-            productFor = product.getProductFor() != null ? product.getProductFor().name() : "UNISEX";
+            productFor = product.getProductUnderFor() != null ? product.getProductUnderFor().name() : "UNISEX";
             try {
                 var m = product.getClass().getMethod("getTitle");
                 Object val = m.invoke(product);

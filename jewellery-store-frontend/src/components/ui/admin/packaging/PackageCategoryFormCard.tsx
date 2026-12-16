@@ -2,17 +2,17 @@
 
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { PackageGender } from '@/types/packageCategory';
+import { ForUnderPackage } from '@/types/packageCategory';
 import { OptionDraft, PackageOptionEditorCard } from './PackageOptionEditorCard';
 
 interface PackageCategoryFormCardProps {
   title: string;
-  gender: PackageGender | '';
+  forUnder: ForUnderPackage | '';
   options: OptionDraft[];
   isEditing: boolean;
   isSubmitting: boolean;
   onTitleChange: (val: string) => void;
-  onGenderChange: (val: PackageGender) => void;
+  onForUnderPackageChange: (val: ForUnderPackage) => void;
   onAddOption: () => void;
   onOptionChange: (localKey: string, updated: Partial<OptionDraft>) => void;
   onRemoveOption: (localKey: string) => void;
@@ -22,12 +22,12 @@ interface PackageCategoryFormCardProps {
 
 export const PackageCategoryFormCard: React.FC<PackageCategoryFormCardProps> = ({
   title,
-  gender,
+  forUnder,
   options,
   isEditing,
   isSubmitting,
   onTitleChange,
-  onGenderChange,
+  onForUnderPackageChange,
   onAddOption,
   onOptionChange,
   onRemoveOption,
@@ -69,18 +69,19 @@ export const PackageCategoryFormCard: React.FC<PackageCategoryFormCardProps> = (
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-700 mb-1.5">Gender :</label>
+          <label className="block text-xs font-medium text-gray-700 mb-1.5">Package For :</label>
           <select
-            value={gender}
-            onChange={(e) => onGenderChange(e.target.value as PackageGender)}
+            value={forUnder}
+            onChange={(e) => onForUnderPackageChange(e.target.value as ForUnderPackage )}
             className="w-full px-4 py-2.5 text-sm bg-white border border-gray-300 rounded-xl outline-none focus:border-black cursor-pointer"
           >
             <option value="" disabled>
-              Select gender...
+              Select Package For...
             </option>
             <option value="MALE">Male</option>
             <option value="FEMALE">Female</option>
             <option value="UNISEX">Unisex</option>
+            <option value="GIFTS">Gifts</option>
           </select>
         </div>
       </div>

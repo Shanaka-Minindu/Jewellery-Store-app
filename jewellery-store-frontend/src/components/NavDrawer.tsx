@@ -73,10 +73,10 @@ export const NavDrawer: React.FC = () => {
   };
 
   const menCategories = safeCategories.filter(
-    (cat) => cat.gender === 'MALE' || cat.gender === 'UNISEX'
+    (cat) => cat.forUnder === 'MALE' || cat.forUnder === 'UNISEX'
   );
   const womenCategories = safeCategories.filter(
-    (cat) => cat.gender === 'FEMALE' || cat.gender === 'UNISEX'
+    (cat) => cat.forUnder === 'FEMALE' || cat.forUnder === 'UNISEX'
   );
 
   const handleToggleMen = () => {

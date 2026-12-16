@@ -13,24 +13,24 @@ import java.util.List;
 public interface ProductRepo extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
 
     @Query(
-            value = "SELECT * FROM products WHERE product_for = :gender AND is_hidden = false " +
+            value = "SELECT * FROM products WHERE product_under_for = :forUnder AND is_hidden = false " +
                     "AND (:excludeProductId IS NULL OR id <> :excludeProductId) " +
                     "ORDER BY RAND() LIMIT 10",
             nativeQuery = true
     )
     List<Product> findRandom10ByGender(
-            @Param("gender") String gender,
+            @Param("forUnder") String forUnder,
             @Param("excludeProductId") Long excludeProductId
     );
 
     @Query(
-            value = "SELECT * FROM products WHERE product_for = :gender AND category_id = :categoryId AND is_hidden = false " +
+            value = "SELECT * FROM products WHERE product_under_for = :forUnder AND category_id = :categoryId AND is_hidden = false " +
                     "AND (:excludeProductId IS NULL OR id <> :excludeProductId) " +
                     "ORDER BY RAND() LIMIT 10",
             nativeQuery = true
     )
     List<Product> findRandom10ByGenderAndCategoryId(
-            @Param("gender") String gender,
+            @Param("forUnder") String forUnder,
             @Param("categoryId") Long categoryId,
             @Param("excludeProductId") Long excludeProductId
     );

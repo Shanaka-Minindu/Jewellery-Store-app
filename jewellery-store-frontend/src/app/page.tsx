@@ -12,8 +12,8 @@ const Home = async () => {
     <div className="bg-white text-neutral-900">
       <HeroCarousel initialItems={carouselItems} />
 
-      <ProductItemSection title="MEN BESTSELLERS" gender="MALE" />
-      <ProductItemSection title="WOMEN BESTSELLERS" gender="FEMALE" />
+      <ProductItemSection title="MEN BESTSELLERS" forUnder="MALE" />
+      <ProductItemSection title="WOMEN BESTSELLERS" forUnder="FEMALE" />
       <HeroVideoSection
         videoSrc="/videos/header_2.mp4"
         posterSrc="/images/hero-poster.png"

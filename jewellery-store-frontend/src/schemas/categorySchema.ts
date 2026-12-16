@@ -5,7 +5,7 @@ export const categoryFormSchema = z.object({
     .string()
     .min(2, { message: 'Category title must be at least 2 characters long' })
     .max(100, { message: 'Category title cannot exceed 100 characters' }),
-  gender: z.enum(['MALE', 'FEMALE', 'UNISEX'], {
+  forUnder: z.enum(['MALE', 'FEMALE', 'UNISEX','GIFTS'], {
     message: 'Please select a valid target gender',
   }),
 });

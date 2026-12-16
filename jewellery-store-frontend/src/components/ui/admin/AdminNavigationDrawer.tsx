@@ -9,8 +9,10 @@ import {
   CheckCircle2,
   Clock,
   FolderPlus,
+  GalleryHorizontalEnd,
   LayoutDashboard,
   Menu,
+  MessageSquareQuote,
   PackageCheck,
   PackagePlus,
   ShoppingBag,
@@ -111,6 +113,16 @@ export const AdminNavigationDrawer: React.FC<AdminNavigationDrawerProps> = ({
       href: "/admin/addPackage",
       icon: PackagePlus,
     },
+    {
+      label: "Carousel",
+      href: "/admin/carousel",
+      icon: GalleryHorizontalEnd,
+    },
+    {
+      label: "Reviews",
+      href: "/admin/reviews",
+      icon: MessageSquareQuote,
+    },
   ];
 
   const isRouteActive = (href: string) => {
@@ -165,8 +177,8 @@ export const AdminNavigationDrawer: React.FC<AdminNavigationDrawerProps> = ({
       <div className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white/95 backdrop-blur-xs border-b border-gray-200 shadow-2xs">
         <div className="flex items-center gap-2.5">
           <img
-            src="/logo.png"
-            alt="Meynora Logo"
+            src="/logon.png"
+            alt="Ruby and Rue Logo"
             className="h-7 w-auto object-contain"
           />
           <span className="text-sm font-bold text-gray-900">Admin Panel</span>
@@ -205,8 +217,8 @@ export const AdminNavigationDrawer: React.FC<AdminNavigationDrawerProps> = ({
             className="flex items-center gap-2.5 min-w-0"
           >
             <img
-              src="/logo.png"
-              alt="Meynora Logo"
+              src="/logon.png"
+              alt="Ruby and Rue Logo"
               className="h-8 w-auto object-contain shrink-0"
             />
             <div className="min-w-0">

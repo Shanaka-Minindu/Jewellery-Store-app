@@ -4,7 +4,7 @@ export const updateProductFormSchema = z
   .object({
     title: z.string().min(1, "Title is required").max(150, "Title is too long"),
     description: z.string().optional(),
-    productFor: z.enum(["MALE", "FEMALE", "UNISEX"], {
+    productFor: z.enum(["MALE", "FEMALE", "UNISEX","GIFTS"], {
       message: "Please select a valid target gender",
     }),
     isNewArrival: z.boolean(),

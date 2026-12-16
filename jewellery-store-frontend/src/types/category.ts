@@ -1,14 +1,14 @@
-export type Gender = 'MALE' | 'FEMALE' | 'UNISEX';
+export type ForUnder = 'MALE' | 'FEMALE' | 'UNISEX'|'GIFTS';
 
 export interface CategoryReqDto {
   title: string;
-  gender: Gender;
+  forUnder: ForUnder;
 }
 
 export interface CategoryResDto {
   id: number;
   title: string;
-  gender: Gender;
+  forUnder: ForUnder;
   productCount: number;
 }
 

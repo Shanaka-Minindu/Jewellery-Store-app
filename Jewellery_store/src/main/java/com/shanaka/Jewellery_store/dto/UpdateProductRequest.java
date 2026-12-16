@@ -1,7 +1,7 @@
 package com.shanaka.Jewellery_store.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import lombok.Getter;
@@ -17,7 +17,7 @@ public class UpdateProductRequest {
     private String title;
     private String description;
     private String videoUrl;
-    private Gender productFor;
+    private ForUnder productUnderFor;
     private List<Long> packageCategoryIds = new ArrayList<>();
 
     @JsonProperty("isNewArrival")

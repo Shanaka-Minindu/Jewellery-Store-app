@@ -1,4 +1,4 @@
-import { Gender } from "./category";
+import { ForUnder } from "./category";
 
 export interface UpdateImageReqDto {
   id?: number;
@@ -30,7 +30,7 @@ export interface UpdateProductReqDto {
   title: string;
   description?: string;
   videoUrl?: string | null;
-  productFor: Gender;
+  productFor: ForUnder;
   isNewArrival: boolean;
   hidePrice: boolean;
   isHidden: boolean;

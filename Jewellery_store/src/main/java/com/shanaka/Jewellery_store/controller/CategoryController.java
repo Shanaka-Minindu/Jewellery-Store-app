@@ -42,7 +42,7 @@ public class CategoryController {
                     .title(category.getName())
                     .id(category.getId())
                     .productCount(category.getProducts().size())
-                    .gender(category.getTargetGender())
+                    .forUnder(category.getForUnder())
                     .build();
             allData.add(categoryResDto);
         }

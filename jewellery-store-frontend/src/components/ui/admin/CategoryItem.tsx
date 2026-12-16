@@ -32,7 +32,7 @@ export const CategoryItem = ({ data, isLoadingCategories, onDelete }: CategoryIt
       {/* Gender */}
       <div className="w-1/3 text-center">
         <span className="text-gray-700 font-medium text-sm capitalize">
-          {data.gender.toLowerCase()}
+          {data.forUnder.toLowerCase()}
         </span>
       </div>
 

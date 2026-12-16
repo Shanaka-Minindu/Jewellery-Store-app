@@ -1,6 +1,7 @@
 package com.shanaka.Jewellery_store.dto;
 
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import lombok.Builder;
 import lombok.Data;
 
@@ -9,6 +10,6 @@ import lombok.Data;
 public class CategoryResDto {
     private Long id;
     private String title;
-    private Gender gender;
+    private ForUnder forUnder;
     private int productCount;
 }

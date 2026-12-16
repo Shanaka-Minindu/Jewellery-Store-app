@@ -31,8 +31,8 @@ public class Category {
     private String name; // e.g., "Rings", "Necklaces", "Bracelets"
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, name = "target_gender")
-    private Gender targetGender; // Specifies whether this category belongs to MALE, FEMALE, or UNISEX
+    @Column(nullable = false, length = 20, name = "forUnder")
+    private ForUnder forUnder;
 
 
 

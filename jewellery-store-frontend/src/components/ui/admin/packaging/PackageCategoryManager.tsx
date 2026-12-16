@@ -7,7 +7,7 @@ import { productService } from '@/services/productService';
 import {
   PackageCategoryReqDto,
   PackageCategoryResDto,
-  PackageGender,
+  ForUnderPackage,
 } from '@/types/packageCategory';
 import { PackageCategoryFormCard } from './PackageCategoryFormCard';
 import { PackageCategoryListSection } from './PackageCategoryListSection';
@@ -26,7 +26,7 @@ export const PackageCategoryManager: React.FC = () => {
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
-  const [gender, setGender] = useState<PackageGender | ''>('');
+  const [forUnderPackage, setForUnderPackage] = useState<ForUnderPackage | ''>('');
   const [options, setOptions] = useState<OptionDraft[]>([makeOptionDraft()]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -50,7 +50,7 @@ export const PackageCategoryManager: React.FC = () => {
   const resetForm = () => {
     setEditingId(null);
     setTitle('');
-    setGender('');
+    setForUnderPackage('');
     setOptions([makeOptionDraft()]);
   };
 
@@ -71,7 +71,7 @@ export const PackageCategoryManager: React.FC = () => {
   const handleEditCategory = (cat: PackageCategoryResDto) => {
     setEditingId(cat.id);
     setTitle(cat.title);
-    setGender(cat.gender);
+    setForUnderPackage(cat.forUnder);
     setOptions(
       cat.options.length > 0
         ? cat.options.map((opt) =>
@@ -79,7 +79,7 @@ export const PackageCategoryManager: React.FC = () => {
               id: opt.id,
               name: opt.name,
               price: opt.price != null ? String(opt.price) : '',
-              imageUrl: opt.imageUrl,
+              imageUrl: opt.imageUrl ?? undefined,
             })
           )
         : [makeOptionDraft()]
@@ -90,14 +90,14 @@ export const PackageCategoryManager: React.FC = () => {
   const handleQuickAddOption = (cat: PackageCategoryResDto) => {
     setEditingId(cat.id);
     setTitle(cat.title);
-    setGender(cat.gender);
+    setForUnderPackage(cat.forUnder);
     setOptions([
       ...cat.options.map((opt) =>
         makeOptionDraft({
           id: opt.id,
           name: opt.name,
           price: opt.price != null ? String(opt.price) : '',
-          imageUrl: opt.imageUrl,
+          imageUrl: opt.imageUrl ?? undefined,
         })
       ),
       makeOptionDraft(),
@@ -127,8 +127,8 @@ export const PackageCategoryManager: React.FC = () => {
       toast.error('Please enter a category title.');
       return;
     }
-    if (!gender) {
-      toast.error('Please select a gender.');
+    if (!forUnderPackage) {
+      toast.error('Please select a target audience.');
       return;
     }
 
@@ -152,7 +152,7 @@ export const PackageCategoryManager: React.FC = () => {
     try {
       const formattedOptions = [];
       for (const opt of options) {
-        let finalImageUrl = opt.imageUrl;
+        let finalImageUrl: string | undefined = opt.imageUrl ?? undefined;
         if (opt.file) {
           finalImageUrl = await productService.uploadFileToS3(opt.file);
         }
@@ -166,7 +166,7 @@ export const PackageCategoryManager: React.FC = () => {
 
       const payload: PackageCategoryReqDto = {
         title: title.trim(),
-        gender,
+        forUnder: forUnderPackage,
         options: formattedOptions,
       };
 
@@ -194,12 +194,12 @@ export const PackageCategoryManager: React.FC = () => {
     <div className="max-w-5xl mx-auto p-4 sm:p-8 space-y-10">
       <PackageCategoryFormCard
         title={title}
-        gender={gender}
+        forUnder={forUnderPackage}
         options={options}
         isEditing={editingId !== null}
         isSubmitting={isSubmitting}
         onTitleChange={setTitle}
-        onGenderChange={setGender}
+        onForUnderPackageChange={setForUnderPackage}
         onAddOption={handleAddOption}
         onOptionChange={handleOptionChange}
         onRemoveOption={handleRemoveOption}

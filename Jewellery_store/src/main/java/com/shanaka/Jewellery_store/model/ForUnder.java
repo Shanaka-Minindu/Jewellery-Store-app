@@ -1,7 +1,8 @@
 package com.shanaka.Jewellery_store.model;
 
-public enum Gender {
+public enum ForUnder {
     MALE,
     FEMALE,
-    UNISEX
+    UNISEX,
+    GIFTS
 }

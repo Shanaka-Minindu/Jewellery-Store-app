@@ -54,7 +54,7 @@ public class ProductService {
                 .title(dto.getTitle())
                 .description(dto.getDescription())
                 .videoUrl(dto.getVideoUrl())
-                .productFor(dto.getProductFor())
+                .productUnderFor(dto.getProductUnderFor())
                 .isNewArrival(dto.isNewArrival())
                 .hidePrice(dto.isHidePrice())
                 .aboutPackaging(dto.getAboutPackaging())
@@ -224,7 +224,7 @@ public class ProductService {
                 .title(product.getTitle())
                 .description(product.getDescription())
                 .videoUrl(product.getVideoUrl())
-                .productFor(product.getProductFor())
+                .productUnderFor(product.getProductUnderFor())
                 .isNewArrival(product.isNewArrival())
                 .aboutPackaging(product.getAboutPackaging())
                 .hidePrice(product.isHidePrice())
@@ -273,7 +273,7 @@ public class ProductService {
         product.setTitle(request.getTitle());
         product.setDescription(request.getDescription());
         product.setVideoUrl(trimmedNewVideo);
-        product.setProductFor(request.getProductFor());
+        product.setProductUnderFor(request.getProductUnderFor());
         product.setNewArrival(request.isNewArrival());
         product.setHidePrice(request.isHidePrice());
         product.setHidden(request.isHidden());
@@ -448,14 +448,14 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<AllProductResDto> getRandom10Products(Gender gender, Long categoryId, Long excludeProductId) {
-        if (gender == null) {
+    public List<AllProductResDto> getRandom10Products(ForUnder forUnder, Long categoryId, Long excludeProductId) {
+        if (forUnder == null) {
             throw new IllegalArgumentException("Gender is required");
         }
 
         List<Product> products = (categoryId != null)
-                ? productRepo.findRandom10ByGenderAndCategoryId(gender.name(), categoryId, excludeProductId)
-                : productRepo.findRandom10ByGender(gender.name(), excludeProductId);
+                ? productRepo.findRandom10ByGenderAndCategoryId(forUnder.name(), categoryId, excludeProductId)
+                : productRepo.findRandom10ByGender(forUnder.name(), excludeProductId);
 
         return products.stream()
                 .map(this::mapToAllProductResDto)
@@ -585,7 +585,7 @@ public class ProductService {
         return ProductSearchItemDto.builder()
                 .id(product.getId())
                 .title(product.getTitle())
-                .productFor(product.getProductFor() != null ? product.getProductFor().name() : "UNISEX")
+                .productFor(product.getProductUnderFor() != null ? product.getProductUnderFor().name() : "UNISEX")
                 .imageUrl(imageUrl)
                 .price(minPrice)
                 .hidePrice(product.isHidePrice())

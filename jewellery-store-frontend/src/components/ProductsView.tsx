@@ -13,12 +13,12 @@ import { Check, ChevronDown } from 'lucide-react';
 import { Pagination } from './ui/Pagination';
 
 interface ProductsViewProps {
-  gender: string;
+  forUnder: string;
   initialCategoryId?: number;
 }
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
-  gender,
+  forUnder,
   initialCategoryId,
 }) => {
   const router = useRouter();
@@ -73,20 +73,20 @@ console.log(pathname);
     };
     loadMetaData();
   }, []);
-console.log(gender)
+console.log(forUnder)
 console.log(initialCategoryId)
   // Filter categories matching the current gender (supporting MALE/FEMALE and plural route params)
   const filteredCategories = categories.filter((cat) => {
-    const catGender = cat.gender?.toLowerCase() || '';
-    const currentGender = gender.toLowerCase();
+    const catForUnder = cat.forUnder?.toLowerCase() || '';
+    const currentForUnder = forUnder.toLowerCase();
     
     // Map plural route params to your backend enum values ('male' / 'female')
     const matchesGender = 
-      (currentGender === 'men' && catGender === 'male') ||
-      (currentGender === 'women' && catGender === 'female') ||
-      catGender === currentGender;
+      (currentForUnder === 'men' && catForUnder === 'male') ||
+      (currentForUnder === 'women' && catForUnder === 'female') ||
+      catForUnder === currentForUnder;
 
-    return matchesGender || cat.gender === 'UNISEX';
+    return matchesGender || cat.forUnder === 'UNISEX';
   });
 
   // Fetch products whenever filters or page changes
@@ -113,12 +113,12 @@ console.log(initialCategoryId)
     };
 
     fetchProductsData();
-  }, [selectedCategoryId,initialCategoryId, selectedColorIds, minPrice, maxPrice, currentPage, gender, categories]);
+  }, [selectedCategoryId,initialCategoryId, selectedColorIds, minPrice, maxPrice, currentPage, forUnder, categories]);
 
   const handleCategoryClick = (catId: number) => {
     setSelectedCategoryId(catId);
     setCurrentPage(0);
-    router.push(`/store/${gender.toLowerCase()}?category=${catId}`, { scroll: false });
+    router.push(`/store/${forUnder.toLowerCase()}?category=${catId}`, { scroll: false });
   };
 
   const handleColorToggle = (colorId: number) => {

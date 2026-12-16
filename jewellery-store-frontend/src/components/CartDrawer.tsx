@@ -76,7 +76,7 @@ export const CartDrawer = () => {
       params.set('packageOptionId', String(item.packageOption.packageOptionId));
     }
 
-    const genderSegment = getGenderRouteSegment(item.gender);
+    const genderSegment = getGenderRouteSegment(item.forUnder);
     const query = params.toString();
     setIsCartOpen(false);
     router.push(`/store/${genderSegment}/${item.productId}${query ? `?${query}` : ''}`);

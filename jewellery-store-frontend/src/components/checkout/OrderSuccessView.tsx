@@ -14,8 +14,8 @@ export const OrderSuccessView: React.FC<OrderSuccessViewProps> = ({ orderId }) =
       <div className="w-full max-w-xl rounded-3xl bg-white border border-gray-200 shadow-sm p-6 sm:p-10 text-center space-y-6">
         <div className="flex justify-center">
           <img
-            src="/logo.png"
-            alt="Meynora Logo"
+            src="/logon.png"
+            alt="Ruby and Rue Logo"
             className="h-12 w-auto object-contain"
           />
         </div>

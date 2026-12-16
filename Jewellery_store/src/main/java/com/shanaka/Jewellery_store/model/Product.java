@@ -33,7 +33,7 @@ public class Product {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private Gender productFor;
+    private ForUnder productUnderFor;
 
     @Builder.Default
     @Column(nullable = false, name = "is_new_arrival")

@@ -16,7 +16,7 @@ public class DetailedProductView {
     private String title;
     private String description;
     private String videoUrl;
-    private Gender productFor;
+    private ForUnder productUnderFor;
     private boolean isNewArrival;
     private boolean hidePrice;
 

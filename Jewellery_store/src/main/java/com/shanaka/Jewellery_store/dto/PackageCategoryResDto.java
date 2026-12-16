@@ -1,6 +1,6 @@
 package com.shanaka.Jewellery_store.dto;
 
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import lombok.*;
 import java.util.List;
 
@@ -11,7 +11,7 @@ import java.util.List;
 public class PackageCategoryResDto {
     private Long id;
     private String title;
-    private Gender gender;
+    private ForUnder forUnder;
     private int productCount;
     private List<PackageOptionDto> options;
 }

@@ -1,4 +1,4 @@
-export type PackageGender = "MALE" | "FEMALE" | "UNISEX";
+export type ForUnderPackage = "MALE" | "FEMALE" | "UNISEX"|"GIFTS";
 
 export interface PackageOptionItem {
   id?: number;
@@ -14,14 +14,14 @@ export interface PackageOptionItem {
 
 export interface PackageCategoryReqDto {
   title: string;
-  gender: PackageGender;
+  forUnder: ForUnderPackage;
   options: PackageOptionItem[];
 }
 
 export interface PackageCategoryResDto {
   id: number;
   title: string;
-  gender: PackageGender;
+  forUnder: ForUnderPackage;
   productCount: number;
   options: PackageOptionItem[];
 }

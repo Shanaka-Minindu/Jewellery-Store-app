@@ -2,7 +2,7 @@ package com.shanaka.Jewellery_store.controller;
 
 import com.shanaka.Jewellery_store.dto.PackageCategoryReqDto;
 import com.shanaka.Jewellery_store.dto.PackageCategoryResDto;
-import com.shanaka.Jewellery_store.model.Gender;
+import com.shanaka.Jewellery_store.model.ForUnder;
 import com.shanaka.Jewellery_store.service.PackageCategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,9 +20,9 @@ public class PackageCategoryController {
 
     @GetMapping("/package-categories")
     public ResponseEntity<List<PackageCategoryResDto>> getAll(
-            @RequestParam(required = false) Gender gender
+            @RequestParam(required = false) ForUnder forUnder
     ) {
-        return ResponseEntity.ok(packageCategoryService.getAllCategories(gender));
+        return ResponseEntity.ok(packageCategoryService.getAllCategories(forUnder));
     }
 
     @PostMapping("/admin/package-categories")

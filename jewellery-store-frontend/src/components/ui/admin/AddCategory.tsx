@@ -21,7 +21,7 @@ function AddCategory ({ onSubmitAction, isLoading }:AddCategoryProps) {
     resolver: zodResolver(categoryFormSchema),
     defaultValues: {
       title: '',
-      gender: undefined,
+      forUnder: undefined,
     },
   });
 
@@ -51,24 +51,25 @@ function AddCategory ({ onSubmitAction, isLoading }:AddCategoryProps) {
           )}
         </div>
 
-        {/* Gender Dropdown & Submit Button Container */}
+        {/* For Under Dropdown & Submit Button Container */}
         <div className="flex flex-col md:flex-row items-end justify-between gap-6">
           <div className="w-full md:w-1/2">
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Gender :
+              Product Under For :
             </label>
             <div className="relative">
               <select
-                {...register('gender')}
+                {...register('forUnder')}
                 defaultValue=""
                 className="w-full px-4 py-3 bg-white border border-gray-300 rounded-xl text-gray-900 appearance-none focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all cursor-pointer"
               >
                 <option value="" disabled>
-                  Select gender...
+                  Select Products Under For...
                 </option>
                 <option value="MALE">MALE</option>
                 <option value="FEMALE">FEMALE</option>
                 <option value="UNISEX">UNISEX</option>
+                <option value="GIFTS">GIFTS</option>
               </select>
               {/* Custom dropdown arrow icon matching design */}
               <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-gray-700">
@@ -77,8 +78,8 @@ function AddCategory ({ onSubmitAction, isLoading }:AddCategoryProps) {
                 </svg>
               </div>
             </div>
-            {errors.gender && (
-              <p className="mt-1 text-xs text-red-500">{errors.gender.message}</p>
+            {errors.forUnder && (
+              <p className="mt-1 text-xs text-red-500">{errors.forUnder.message}</p>
             )}
           </div>
 

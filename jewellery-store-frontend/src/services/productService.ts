@@ -87,12 +87,12 @@ export const productService = {
   },
 
   getRandom10Products: async (
-    gender: "MALE" | "FEMALE" | "UNISEX",
+    forUnder: "MALE" | "FEMALE" | "UNISEX" | "GIFTS",
     categoryId?: number | null,
     excludeProductId?: number | null
   ): Promise<AllProductResDto[]> => {
-    const params: { gender: string; categoryId?: number; excludeProductId?: number } = {
-      gender,
+    const params: { forUnder: string; categoryId?: number; excludeProductId?: number } = {
+      forUnder,
     };
     if (categoryId !== undefined && categoryId !== null && !Number.isNaN(categoryId)) {
       params.categoryId = categoryId;
@@ -104,12 +104,12 @@ export const productService = {
     ) {
       params.excludeProductId = excludeProductId;
     }
-  
+
     const response = await apiClient.get<
       | AllProductResDto[]
       | { content?: AllProductResDto[]; data?: AllProductResDto[]; products?: AllProductResDto[] }
     >("/products/random", { params });
-  
+
     const payload = response.data;
     if (Array.isArray(payload)) {
       return payload;
@@ -119,7 +119,7 @@ export const productService = {
       if (Array.isArray(payload.content)) return payload.content;
       if (Array.isArray(payload.products)) return payload.products;
     }
-  
+
     return [];
   },
 };

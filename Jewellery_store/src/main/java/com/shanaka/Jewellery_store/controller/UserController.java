@@ -32,8 +32,7 @@ public class UserController {
 
     @PostMapping("/register")
     public ResponseEntity<UserResponseDto> userRegister(@RequestBody UserReqDto userReqDto){
-        System.out.println("called");
-        System.out.println(userReqDto);
+
         User user = userService.registerUser(userReqDto.getFirstName(),userReqDto.getLastName(),userReqDto.getEmail(),userReqDto.getPassword(),userReqDto.getPhone());
 
         String accessToken = jwtService.generateToken(Math.toIntExact(user.getId()),user.getEmail(),user.getRole());

@@ -11,7 +11,7 @@ import { packageCategoryService } from "@/services/packageCategoryService";
 import { toast } from "sonner";
 import { Trash2, Upload, X, Plus, Package, MessageSquareText, Palette, Sparkles } from "lucide-react";
 import { updateProductFormSchema, UpdateProductFormValues } from "@/schemas/updateProductSchema";
-import { DetailedProductView, Gender, MasterColor } from "@/types/product";
+import { DetailedProductView, ForUnder, MasterColor } from "@/types/product";
 import {
   UpdateProductReqDto,
   UpdateVariantReqDto,
@@ -80,11 +80,15 @@ const createEmptyColorEdit = (
   sizes: [createEmptySizeEdit(true)],
 });
 
-const matchesProductGender = (itemGender: Gender | string | undefined, selectedGender?: Gender) => {
-  if (!selectedGender) return true;
-  const g = itemGender?.toUpperCase();
-  if (selectedGender === "MALE") return g === "MALE" || g === "UNISEX";
-  if (selectedGender === "FEMALE") return g === "FEMALE" || g === "UNISEX";
+const matchesProductForUnder = (
+  itemForUnder: ForUnder | string | undefined,
+  selectedForUnder?: ForUnder
+) => {
+  if (!selectedForUnder) return true;
+  const g = itemForUnder?.toUpperCase();
+  if (selectedForUnder === "MALE") return g === "MALE" || g === "UNISEX";
+  if (selectedForUnder === "FEMALE") return g === "FEMALE" || g === "UNISEX";
+  if (selectedForUnder === "GIFTS") return g === "GIFTS";
   return g === "UNISEX";
 };
 
@@ -106,35 +110,30 @@ export const UpdateProductModal: React.FC<UpdateProductModalProps> = ({
     resolver: zodResolver(updateProductFormSchema) as any,
   });
 
-  const selectedGender = watch("productFor") as Gender | undefined;
+  const selectedForUnder = watch("productFor") as ForUnder | undefined;
   const allowFrontMessage = watch("allowFrontMessage");
   const allowBackMessage = watch("allowBackMessage");
   const allowAdditionalNotes = watch("allowAdditionalNotes");
- 
   const allowImageUpload = watch("allowImageUpload");
-const allowedCustomImageCount = watch("allowedCustomImageCount");
+  const allowedCustomImageCount = watch("allowedCustomImageCount");
   const hasAnyCustomMessage = Boolean(
     allowFrontMessage || allowBackMessage || allowAdditionalNotes || allowImageUpload
   );
-  const prevGenderRef = useRef<Gender | undefined>(undefined);
+  const prevForUnderRef = useRef<ForUnder | undefined>(undefined);
+  const isHydratingRef = useRef(false);
 
-  const imageUploadAllowed = Boolean(product.allowImageUpload);
-const initialImageCount = imageUploadAllowed
-  ? Math.max(1, Number(product.allowedCustomImageCount ?? 1))
-  : 0;
-
-
-useEffect(() => {
-  if (isHydratingRef.current) return;
-  if (!allowImageUpload) {
-    setValue("allowedCustomImageCount", 0);
-  } else {
-    const current = Number(allowedCustomImageCount ?? 0);
-    if (!current || current < 1) {
-      setValue("allowedCustomImageCount", 1);
+  useEffect(() => {
+    if (isHydratingRef.current) return;
+    if (!allowImageUpload) {
+      setValue("allowedCustomImageCount", 0);
+    } else {
+      const current = Number(allowedCustomImageCount ?? 0);
+      if (!current || current < 1) {
+        setValue("allowedCustomImageCount", 1);
+      }
     }
-  }
-}, [allowImageUpload, allowedCustomImageCount, setValue]);
+  }, [allowImageUpload, allowedCustomImageCount, setValue]);
+
   const [packageCategories, setPackageCategories] = useState<PackageCategoryResDto[]>([]);
   const [selectedPackageCategoryIds, setSelectedPackageCategoryIds] = useState<number[]>([]);
 
@@ -148,7 +147,6 @@ useEffect(() => {
   const [newColorName, setNewColorName] = useState("");
   const [newColorCode, setNewColorCode] = useState("#000000");
   const [isCreatingColor, setIsCreatingColor] = useState(false);
-  const isHydratingRef = useRef(false);
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string>("");
@@ -157,11 +155,16 @@ useEffect(() => {
   useEffect(() => {
     if (product) {
       isHydratingRef.current = true;
-      prevGenderRef.current = product.productFor;
+      const initialForUnder = ((product as any).productUnderFor ?? product.productFor) as ForUnder;
+      prevForUnderRef.current = initialForUnder;
+
       const frontAllowed = Boolean(product.allowFrontMessage);
       const backAllowed = Boolean(product.allowBackMessage);
       const notesAllowed = Boolean(product.allowAdditionalNotes);
       const imageUploadAllowed = Boolean(product.allowImageUpload);
+      const initialImageCount = imageUploadAllowed
+        ? Math.max(1, Number(product.allowedCustomImageCount ?? 1))
+        : 0;
 
       const msgPrice =
         product.customMessagePrice !== undefined && product.customMessagePrice !== null
@@ -172,7 +175,7 @@ useEffect(() => {
       reset({
         title: product.title,
         description: product.description || "",
-        productFor: product.productFor,
+        productFor: initialForUnder,
         isNewArrival: product.isNewArrival,
         hidePrice: product.hidePrice,
         isHidden: currentIsHidden,
@@ -183,6 +186,7 @@ useEffect(() => {
         allowAdditionalNotes: notesAllowed,
         additionalNotesTitle: product.additionalNotesTitle || "",
         allowImageUpload: imageUploadAllowed,
+        allowedCustomImageCount: initialImageCount,
         uploadImageTitle: product.uploadImageTitle || "",
         aboutPackaging: product.aboutPackaging || "",
         customMessagePrice: msgPrice,
@@ -253,7 +257,7 @@ useEffect(() => {
           packageCategoryService.getAll(),
         ]);
         setMasterColors(colorsData);
-        setPackageCategories(pkgData);
+        setPackageCategories(Array.isArray(pkgData) ? pkgData : []);
       } catch (error) {
         console.error("Failed to fetch colors or package categories", error);
         toast.error("Failed to load colors or package categories.");
@@ -263,26 +267,27 @@ useEffect(() => {
   }, [isOpen]);
 
   const filteredCategories = useMemo(
-    () => categories.filter((cat) => matchesProductGender(cat.gender, selectedGender)),
-    [categories, selectedGender]
+    () => categories.filter((cat) => matchesProductForUnder(cat.forUnder, selectedForUnder)),
+    [categories, selectedForUnder]
   );
 
   const filteredPackageCategories = useMemo(
-    () => packageCategories.filter((pkg) => matchesProductGender(pkg.gender, selectedGender)),
-    [packageCategories, selectedGender]
+    () =>
+      packageCategories.filter((pkg) => matchesProductForUnder(pkg.forUnder, selectedForUnder)),
+    [packageCategories, selectedForUnder]
   );
 
   // Only clear mismatched selections when the user changes productFor after initial hydration
   useEffect(() => {
-    if (!selectedGender) return;
-    if (prevGenderRef.current && prevGenderRef.current !== selectedGender) {
+    if (!selectedForUnder) return;
+    if (prevForUnderRef.current && prevForUnderRef.current !== selectedForUnder) {
       setValue("categoryId", "" as any);
       setSelectedPackageCategoryIds((prev) =>
         prev.filter((id) => filteredPackageCategories.some((pkg) => pkg.id === id))
       );
     }
-    prevGenderRef.current = selectedGender;
-  }, [selectedGender, setValue, filteredPackageCategories]);
+    prevForUnderRef.current = selectedForUnder;
+  }, [selectedForUnder, setValue, filteredPackageCategories]);
 
   // Reset custom message price to 0 when no personalization options are checked
   useEffect(() => {
@@ -608,25 +613,25 @@ useEffect(() => {
       }
 
       const customImageCount = imageUploadAllow
-  ? Math.max(1, Math.min(20, Math.floor(Number(formValues.allowedCustomImageCount || 1))))
-  : 0;
+        ? Math.max(1, Math.min(20, Math.floor(Number(formValues.allowedCustomImageCount || 1))))
+        : 0;
 
-if (imageUploadAllow && customImageCount < 1) {
-  toast.error("Please enter a valid allowed custom image count (at least 1).");
-  return;
-}
+      if (imageUploadAllow && customImageCount < 1) {
+        toast.error("Please enter a valid allowed custom image count (at least 1).", { id: toastId });
+        return;
+      }
 
-      const payload: UpdateProductReqDto = {
+      const payload = {
         title: formValues.title.trim(),
         description: formValues.description?.trim() || undefined,
         videoUrl: finalVideoUrl,
         productFor: formValues.productFor,
+        productUnderFor: formValues.productFor,
         isNewArrival: Boolean(formValues.isNewArrival),
         hidePrice: Boolean(formValues.hidePrice),
         isHidden: Boolean(formValues.isHidden),
         customMessagePrice: parsedMessagePrice,
         categoryId: Number(formValues.categoryId),
-        
         packageCategoryIds: selectedPackageCategoryIds,
         variants: formattedVariants,
         allowFrontMessage: frontAllowed,
@@ -637,11 +642,11 @@ if (imageUploadAllow && customImageCount < 1) {
         additionalNotesTitle: additionalNotesAllow
           ? formValues.additionalNotesTitle?.trim() || ""
           : "",
-          allowImageUpload: imageUploadAllow,
-          allowedCustomImageCount: customImageCount,
-          uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() || "" : "",
+        allowImageUpload: imageUploadAllow,
+        allowedCustomImageCount: customImageCount,
+        uploadImageTitle: imageUploadAllow ? formValues.uploadImageTitle?.trim() || "" : "",
         aboutPackaging: anyPersonalization ? formValues.aboutPackaging?.trim() || "" : "",
-      };
+      } as UpdateProductReqDto;
 
       const updatedData = await productService.updateProduct(product.id, payload);
       toast.success("Product updated successfully!", { id: toastId });
@@ -726,6 +731,7 @@ if (imageUploadAllow && customImageCount < 1) {
                   <option value="MALE">Male</option>
                   <option value="FEMALE">Female</option>
                   <option value="UNISEX">Unisex</option>
+                  <option value="GIFTS">Gifts</option>
                 </select>
               </div>
 
@@ -742,7 +748,7 @@ if (imageUploadAllow && customImageCount < 1) {
                   </option>
                   {filteredCategories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
-                      {cat.title} ({cat.gender})
+                      {cat.title} ({cat.forUnder})
                     </option>
                   ))}
                 </select>
@@ -790,16 +796,19 @@ if (imageUploadAllow && customImageCount < 1) {
                   2. Allowed Package Categories :
                 </h3>
               </div>
-              {selectedGender && (
+              {selectedForUnder && (
                 <span className="rounded-full bg-purple-100 px-3 py-0.5 text-xs font-semibold text-purple-800">
-                  {selectedGender === "UNISEX" ? "UNISEX" : `${selectedGender} & UNISEX`} collections
+                  {selectedForUnder === "UNISEX" || selectedForUnder === "GIFTS"
+                    ? selectedForUnder
+                    : `${selectedForUnder} & UNISEX`}{" "}
+                  collections
                 </span>
               )}
             </div>
 
             {filteredPackageCategories.length === 0 ? (
               <p className="text-xs text-gray-500 py-2">
-                No package categories available for this gender.
+                No package categories available for this selection.
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
@@ -824,7 +833,7 @@ if (imageUploadAllow && customImageCount < 1) {
                         <div className="truncate">
                           <p className="text-sm font-semibold text-gray-900 truncate">{pkg.title}</p>
                           <p className="text-[11px] text-purple-700/80">
-                            {pkg.gender} · {pkg.options?.length ?? 0} options
+                            {pkg.forUnder} · {pkg.options?.length ?? 0} options
                           </p>
                         </div>
                       </div>
@@ -969,48 +978,48 @@ if (imageUploadAllow && customImageCount < 1) {
                 </label>
 
                 {allowImageUpload && (
-  <div className="space-y-3">
-    <div>
-      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
-        Upload Image Title :
-      </label>
-      <input
-        type="text"
-        {...register("uploadImageTitle")}
-        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
-        placeholder="Enter Upload Image Title"
-      />
-      {errors.uploadImageTitle && (
-        <p className="text-xs text-rose-600 mt-1">
-          {errors.uploadImageTitle.message}
-        </p>
-      )}
-    </div>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
+                        Upload Image Title :
+                      </label>
+                      <input
+                        type="text"
+                        {...register("uploadImageTitle")}
+                        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        placeholder="Enter Upload Image Title"
+                      />
+                      {errors.uploadImageTitle && (
+                        <p className="text-xs text-rose-600 mt-1">
+                          {errors.uploadImageTitle.message}
+                        </p>
+                      )}
+                    </div>
 
-    <div>
-      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
-        Allowed Custom Image Count :
-      </label>
-      <input
-        type="number"
-        min={1}
-        max={20}
-        step={1}
-        {...register("allowedCustomImageCount")}
-        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
-        placeholder="1"
-      />
-      <p className="text-[11px] text-gray-500 mt-1">
-        Customers must upload this exact number of images for this product (default: 1).
-      </p>
-      {(errors as any).allowedCustomImageCount && (
-        <p className="text-xs text-rose-600 mt-1">
-          {(errors as any).allowedCustomImageCount.message}
-        </p>
-      )}
-    </div>
-  </div>
-)}
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-pink-800 mb-1.5">
+                        Allowed Custom Image Count :
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        step={1}
+                        {...register("allowedCustomImageCount")}
+                        className="w-full px-4 py-2.5 text-sm bg-white border border-pink-300 rounded-xl text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        placeholder="1"
+                      />
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Customers must upload this exact number of images for this product (default: 1).
+                      </p>
+                      {(errors as any).allowedCustomImageCount && (
+                        <p className="text-xs text-rose-600 mt-1">
+                          {(errors as any).allowedCustomImageCount.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* About Packaging Description */}
@@ -1149,13 +1158,13 @@ if (imageUploadAllow && customImageCount < 1) {
 
               <div className="space-y-6">
                 <div className="flex items-center gap-3">
-                <input
-  type="checkbox"
-  checked={Boolean(activeVariant.isPrimaryVariant)}
-  onChange={(e) => handleSetPrimaryColor(e.target.checked)}
-  className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
-  id={`update-primary-color-${activeTabIdx}`}
-/>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeVariant.isPrimaryVariant)}
+                    onChange={(e) => handleSetPrimaryColor(e.target.checked)}
+                    className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
+                    id={`update-primary-color-${activeTabIdx}`}
+                  />
                   <label
                     htmlFor={`update-primary-color-${activeTabIdx}`}
                     className="text-sm font-semibold text-gray-800 cursor-pointer"
@@ -1521,18 +1530,18 @@ if (imageUploadAllow && customImageCount < 1) {
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                <div className="flex justify-end gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => setIsColorModalOpen(false)}
-                    className="px-5 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 cursor-pointer"
+                    className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isCreatingColor}
-                    className="px-5 py-2.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl cursor-pointer disabled:opacity-50"
                   >
                     {isCreatingColor ? "Saving..." : "Save Color"}
                   </button>

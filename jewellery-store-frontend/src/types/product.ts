@@ -40,7 +40,7 @@ export interface ProductReqDto {
   title: string;
   description?: string;
   videoUrl?: string;
-  productFor: Gender;
+  productFor: ForUnder;
   isNewArrival: boolean;
   hidePrice: boolean;
   aboutPackaging?: string;
@@ -64,7 +64,7 @@ export interface ProductFormValues {
   title: string;
   description?: string;
   videoUrl?: string;
-  productFor: "MALE" | "FEMALE" | "UNISEX";
+  productFor: "MALE" | "FEMALE" | "UNISEX"|"GIFTS";
   categoryId: number;
   isNewArrival: boolean;
   hidePrice: boolean;
@@ -171,7 +171,7 @@ export interface DetailedProductView {
   title: string;
   description?: string;
   videoUrl?: string | null;
-  productFor: Gender;
+  productFor: ForUnder;
   isNewArrival: boolean;
   hidePrice: boolean;
   isHidden?: boolean;
@@ -189,7 +189,7 @@ export interface DetailedProductView {
   category: {
     id: number;
     name: string;
-    targetGender: Gender;
+    forUnderTarget: ForUnder;
   };
   reviews: Review[];
   packageCategories?: PackageCategoryResDto[];
@@ -214,7 +214,7 @@ export interface ProductCustomizations {
 export interface CartItem {
   productId: number;
   productTitle: string;
-  gender?: Gender;
+  forUnder?: ForUnder;
   variantId: number; // Size variant ID
   colorVariantId?: number;
   colorName: string;
@@ -255,17 +255,17 @@ export interface SelectedPackageInfo {
   packagePrice?: number;
   imageUrl?: string;
 }
-export type Gender = "MALE" | "FEMALE" | "UNISEX";
+export type ForUnder = "MALE" | "FEMALE" | "UNISEX"|"GIFTS";
 
 export interface CategoryReqDto {
   title: string;
-  gender: Gender;
+  forUnder: ForUnder;
 }
 
 export interface CategoryResDto {
   id: number;
   title: string;
-  gender: Gender;
+  forUnder: ForUnder;
   productCount: number;
 }
 

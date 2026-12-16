@@ -42,7 +42,7 @@ export const StockRanOutAlarms: React.FC<StockRanOutAlarmsProps> = ({ pageSize =
   return (
     <section className="space-y-4">
       <h2 className="text-base sm:text-lg font-bold text-gray-900 underline underline-offset-4">
-        Stock Ran Out Alarms
+      Out of stock Alarms
       </h2>
 
       {isLoading ? (
