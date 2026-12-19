@@ -12,9 +12,9 @@ interface PackageCategoryListSectionProps {
   onQuickAddOption: (category: PackageCategoryResDto) => void;
 }
 
-const formatGenderLabel = (gender: PackageCategoryResDto['gender']) => {
-  if (gender === 'MALE') return 'Male';
-  if (gender === 'FEMALE') return 'Female';
+const formatGenderLabel = (forUnder: PackageCategoryResDto['forUnder']) => {
+  if (forUnder === 'MALE') return 'Male';
+  if (forUnder === 'FEMALE') return 'Female';
   return 'Unisex';
 };
 
@@ -68,7 +68,7 @@ export const PackageCategoryListSection: React.FC<PackageCategoryListSectionProp
                       {cat.title}
                     </span>
                     <span className="col-span-2 text-center text-xs font-semibold text-gray-800">
-                      {formatGenderLabel(cat.gender)}
+                      {formatGenderLabel(cat.forUnder)}
                     </span>
                     <span className="col-span-2 text-center text-xs font-semibold text-gray-800">
                       {cat.productCount} Products

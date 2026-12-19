@@ -253,7 +253,7 @@ export interface SelectedPackageInfo {
   packageOptionId?: number | null;
   optionName?: string;
   packagePrice?: number;
-  imageUrl?: string;
+  imageUrl?: string |null;
 }
 export type ForUnder = "MALE" | "FEMALE" | "UNISEX"|"GIFTS";
 

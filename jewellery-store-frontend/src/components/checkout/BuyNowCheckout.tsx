@@ -134,7 +134,7 @@ export const BuyNowCheckout: React.FC<BuyNowCheckoutProps> = ({
         const restored: BuyNowItem = {
           productId: Number(snap.productId || 0),
           productTitle: snap.productTitle || "Jewellery Item",
-          gender: snap.gender,
+          forUnder: snap.gender,
           variantId: Number(snap.variantId || 0),
           colorVariantId: snap.colorVariantId,
           colorName: snap.colorName || "",

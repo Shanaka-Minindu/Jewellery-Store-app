@@ -166,10 +166,10 @@ export default function PrivacyPolicyPage() {
             You may request access to, correction of, or deletion of your personal
             information at any time by contacting us at{" "}
             <a
-              href="mailto:support@rubyandrue.com"
+              href="mailto:rubyandrue@gmail.com"
               className="underline underline-offset-4 text-gray-900 hover:text-gray-600"
             >
-              support@rubyandrue.com
+              rubyandrue@gmail.com
             </a>
             .
           </p>

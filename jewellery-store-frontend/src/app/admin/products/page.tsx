@@ -1,20 +1,7 @@
-"use client"
-import AllProduct from '@/components/ui/AllProduct'
-import { AllProductResDto } from '@/types/product';
-import { useRouter } from 'next/navigation';
-import React from 'react'
+import { AllProductAdminClient } from "@/components/ui/admin/AllProductAdminClient";
 
-const AllProductPage = () => {
-    const router = useRouter();
+export const instant = false;
 
-    function selectedItem(productId:number){
-      console.log(productId)
-                router.push(`/admin/products/${productId}`); 
-    }
-
-  return (
-    <div><AllProduct seletedProductId={selectedItem}/></div>
-  )
+export default function AllProductPage() {
+  return <AllProductAdminClient />;
 }
-
-export default AllProductPage

@@ -38,12 +38,12 @@ export default function ContactPage() {
                 Chat with us on WhatsApp for quick support
               </p>
               <a
-                href="https://wa.me/94766554967"
+                href="https://wa.me/94770766428"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-block font-semibold text-gray-900 hover:underline underline-offset-4"
               >
-                076 655 4967
+                077 076 6428
               </a>
             </div>
 
@@ -56,10 +56,10 @@ export default function ContactPage() {
                 Speak directly with our customer support team
               </p>
               <a
-                href="tel:+94767203617"
+                href="tel:+94770766428"
                 className="inline-block font-semibold text-gray-900 hover:underline underline-offset-4"
               >
-                076 655 4967
+                077 076 6428
               </a>
             </div>
 
@@ -69,10 +69,10 @@ export default function ContactPage() {
                 <span>Email</span>
               </div>
               <a
-                href="mailto:support@rubyandrue.com"
+                href="mailto:rubyandrue@gmail.com"
                 className="inline-block underline underline-offset-4 text-gray-900 hover:text-gray-600"
               >
-                support@rubyandrue.com
+                rubyandrue@gmail.com
               </a>
             </div>
           </div>

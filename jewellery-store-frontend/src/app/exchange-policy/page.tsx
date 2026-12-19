@@ -55,10 +55,10 @@ export default function ExchangePolicyPage() {
                 </strong>{" "}
                 at{" "}
                 <a
-                  href="mailto:support@rubyandrue.com"
+                  href="mailto:rubyandrue@gmail.com"
                   className="underline underline-offset-4 text-gray-900 hover:text-gray-600"
                 >
-                  support@rubyandrue.com
+                  rubyandrue@gmail.com
                 </a>
               </li>
               <li>
@@ -112,10 +112,10 @@ export default function ExchangePolicyPage() {
               If you receive a damaged item, missing product, or incorrect order,
               please contact{" "}
               <a
-                href="mailto:support@rubyandrue.com"
+                href="mailto:rubyandrue@gmail.com"
                 className="underline underline-offset-4 text-gray-900 hover:text-gray-600"
               >
-                support@rubyandrue.com
+                rubyandrue@gmail.com
               </a>{" "}
               within{" "}
               <strong className="font-semibold text-gray-900">7 days</strong>, and

@@ -57,17 +57,17 @@ export const OrderFailedView: React.FC<OrderFailedViewProps> = ({
           <div className="space-y-2 text-sm text-gray-700">
             <div className="flex items-center gap-2.5">
               <Phone className="w-4 h-4 text-gray-700 shrink-0" />
-              <span>Phone: +94 77 000 0000</span>
+              <span>Phone: +94 77 076 6428</span>
             </div>
 
             <div className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-gray-700 shrink-0" />
-              <span>Email: support@meynora.com</span>
+              <span>Email: rubyandrue@gmail.com</span>
             </div>
 
             <div className="flex items-center gap-2.5">
               <MapPin className="w-4 h-4 text-gray-700 shrink-0" />
-              <span>Location: Kandy, Sri Lanka</span>
+              <span>Location: Makola South, Sri Lanka</span>
             </div>
           </div>
         </div>

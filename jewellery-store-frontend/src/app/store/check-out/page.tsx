@@ -40,7 +40,11 @@ export default function CheckOutPage() {
       <header className="border-b border-gray-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-10 h-16 flex items-center justify-between">
           <Link href="/" className="text-xl font-serif tracking-wide text-gray-900">
-            Urban Collection
+          <img
+            src="/logon.png"
+            alt="Ruby and Rue Logo"
+            className="h-7 w-auto object-contain"
+          />
           </Link>
           <Link href="/" aria-label="Store" className="text-gray-800 hover:text-black">
             <ShoppingBag className="w-5 h-5 stroke-[1.75]" />

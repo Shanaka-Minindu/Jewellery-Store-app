@@ -30,7 +30,7 @@ export const NavBar: React.FC = () => {
 
   const totalCartCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  const isAuthenticated = Boolean(token);
+  const isAuthenticated = Boolean(token && role);
   const isAdminUser = Boolean(role && ADMIN_ROLES.has(role));
 
   const displaySource =

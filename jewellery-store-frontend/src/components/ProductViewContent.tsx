@@ -478,7 +478,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     addToCart({
       productId: product.id,
       productTitle: product.title,
-      gender: product.productFor,
+      forUnder: product.productFor,
       variantId: activeSize.id,
       colorVariantId: selectedColorVariant.id,
       colorName: selectedColorVariant.color.colorName,
@@ -513,7 +513,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
     setBuyNowItem({
       productId: product.id,
       productTitle: product.title,
-      gender: product.productFor,
+      forUnder: product.productFor,
       variantId: activeSize.id,
       colorVariantId: selectedColorVariant.id,
       colorName: selectedColorVariant.color.colorName,
@@ -1118,7 +1118,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
 
       <ProductItemSection
         title="YOU MAY ALSO LIKE"
-        gender={product.category.targetGender}
+        forUnder={product.category.forUnderTarget}
         excludeProductId={product.id}
       />
     </div>

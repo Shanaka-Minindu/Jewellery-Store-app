@@ -2,7 +2,7 @@ import apiClient from '@/lib/axios';
 import {
   PackageCategoryReqDto,
   PackageCategoryResDto,
-  PackageGender,
+  ForUnderPackage,
 } from '@/types/packageCategory';
 
 type WrappedPackageResponse =
@@ -26,7 +26,7 @@ const extractArray = (raw: WrappedPackageResponse): PackageCategoryResDto[] => {
 };
 
 export const packageCategoryService = {
-  getAll: async (gender?: PackageGender): Promise<PackageCategoryResDto[]> => {
+  getAll: async (gender?: ForUnderPackage): Promise<PackageCategoryResDto[]> => {
     const response = await apiClient.get<WrappedPackageResponse>('/package-categories', {
       params: gender ? { gender } : undefined,
     });

@@ -662,7 +662,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
               )}
             </label>
 
-            <label
+            {/* <label
               className={`flex items-center gap-3 p-4 cursor-pointer text-sm ${
                 paymentType === "CASH_ON_DELIVERY" ? "bg-gray-50/70" : "bg-white"
               }`}
@@ -674,7 +674,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
                 className="w-4 h-4 accent-black cursor-pointer"
               />
               <span className="font-medium text-gray-900">Cash on Delivery (COD)</span>
-            </label>
+            </label> */}
           </div>
         </section>
 

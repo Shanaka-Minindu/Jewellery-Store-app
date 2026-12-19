@@ -17,7 +17,7 @@ export default function ShippingPolicyPage() {
               SHIPPING POLICY
             </h2>
             <p className="text-gray-700">
-              At <strong className="font-semibold text-gray-900">Meynora</strong>, we aim to
+              At <strong className="font-semibold text-gray-900">Ruby and Rue</strong>, we aim to
               deliver your order as quickly and securely as possible.
             </p>
           </div>
@@ -133,19 +133,19 @@ export default function ShippingPolicyPage() {
               <li>
                 Email:{" "}
                 <a
-                  href="mailto:support@rubyandrue.com"
+                  href="mailto:rubyandrue@gmail.com"
                   className="underline underline-offset-4 text-gray-900 hover:text-gray-600"
                 >
-                  support@rubyandrue.com
+                  rubyandrue@gmail.com
                 </a>
               </li>
               <li>
                 Phone / WhatsApp:{" "}
                 <a
-                  href="tel:+94767203617"
+                  href="tel:+94770766428"
                   className="underline underline-offset-4 text-gray-900 hover:text-gray-600"
                 >
-                  +94 766 554 967
+                  +94 77 076 6428
                 </a>
               </li>
             </ul>

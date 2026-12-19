@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import React, { useEffect, useRef } from 'react';
-import { useCartStore } from '@/store/useCartStore';
-import { CartItem } from '@/types/product';
-import { Trash2, X, Plus, Minus } from 'lucide-react';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useRef } from "react";
+import { getCartItemKey, useCartStore } from "@/store/useCartStore";
+import { CartItem } from "@/types/product";
+import { Trash2, X, Plus, Minus } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
 import {
   Drawer,
   DrawerContent,
@@ -13,15 +13,16 @@ import {
   DrawerTitle,
   DrawerFooter,
   DrawerClose,
-} from '@/components/ui/drawer';
-import { Button } from './ui/button';
+} from "@/components/ui/drawer";
+import { Button } from "./ui/button";
 
 const getGenderRouteSegment = (gender?: string) => {
   const g = gender?.toUpperCase();
-  if (g === 'MALE' || g === 'MEN') return 'MEN';
-  if (g === 'FEMALE' || g === 'WOMEN') return 'WOMEN';
-  if (g === 'UNISEX') return 'UNISEX';
-  return 'MEN';
+  if (g === "MALE" || g === "MEN") return "MEN";
+  if (g === "FEMALE" || g === "WOMEN") return "WOMEN";
+  if (g === "UNISEX") return "UNISEX";
+  if (g === "GIFTS") return "GIFTS";
+  return "MEN";
 };
 
 export const CartDrawer = () => {
@@ -65,21 +66,21 @@ export const CartDrawer = () => {
 
   const handleCheckout = () => {
     setIsCartOpen(false);
-    router.push('/store/check-out');
+    router.push("/store/check-out");
   };
 
   const handleOpenProduct = (item: CartItem) => {
     const params = new URLSearchParams();
-    if (item.colorVariantId) params.set('colorVariantId', String(item.colorVariantId));
-    if (item.variantId) params.set('sizeVariantId', String(item.variantId));
+    if (item.colorVariantId) params.set("colorVariantId", String(item.colorVariantId));
+    if (item.variantId) params.set("sizeVariantId", String(item.variantId));
     if (item.packageOption?.packageOptionId && !item.packageOption.isDefault) {
-      params.set('packageOptionId', String(item.packageOption.packageOptionId));
+      params.set("packageOptionId", String(item.packageOption.packageOptionId));
     }
 
     const genderSegment = getGenderRouteSegment(item.forUnder);
     const query = params.toString();
     setIsCartOpen(false);
-    router.push(`/store/${genderSegment}/${item.productId}${query ? `?${query}` : ''}`);
+    router.push(`/store/${genderSegment}/${item.productId}${query ? `?${query}` : ""}`);
   };
 
   return (
@@ -116,12 +117,12 @@ export const CartDrawer = () => {
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 py-6 pr-1">
-            {items.map((item) => {
+            {items.map((item, idx) => {
               const pkg = item.packageOption;
               const pkgPrice = Number(pkg?.packagePrice ?? 0);
               const pkgLabel =
                 pkg?.optionName ?? (pkg as { packageName?: string } | undefined)?.packageName;
-              const itemKey = `${item.variantId}-${pkg?.packageOptionId ?? 'default'}`;
+              const itemKey = `${getCartItemKey(item)}::${idx}`;
 
               return (
                 <div
@@ -135,7 +136,7 @@ export const CartDrawer = () => {
                     className="relative w-20 h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer group"
                   >
                     <Image
-                      src={item.image || '/placeholder.png'}
+                      src={item.image || "/placeholder.png"}
                       alt={item.productTitle}
                       fill
                       unoptimized
@@ -156,10 +157,10 @@ export const CartDrawer = () => {
                     {item.size && <p className="text-xs text-gray-500">Size: {item.size}</p>}
                     {pkg && pkgLabel && (
                       <p className="text-xs text-gray-600">
-                        Package:{' '}
-                        <span className="font-medium text-gray-800">{pkgLabel}</span>{' '}
+                        Package:{" "}
+                        <span className="font-medium text-gray-800">{pkgLabel}</span>{" "}
                         <span className="text-gray-500">
-                          ({pkgPrice > 0 ? `+Rs ${pkgPrice.toLocaleString('en-US')}` : 'Free'})
+                          ({pkgPrice > 0 ? `+Rs ${pkgPrice.toLocaleString("en-US")}` : "Free"})
                         </span>
                       </p>
                     )}
@@ -170,7 +171,12 @@ export const CartDrawer = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            updateQuantity(item.variantId, item.quantity - 1, pkg?.packageOptionId)
+                            updateQuantity(
+                              item.variantId,
+                              item.quantity - 1,
+                              pkg?.packageOptionId,
+                              getCartItemKey(item)
+                            )
                           }
                           className="text-gray-500 hover:text-black cursor-pointer p-1"
                         >
@@ -182,7 +188,12 @@ export const CartDrawer = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            updateQuantity(item.variantId, item.quantity + 1, pkg?.packageOptionId)
+                            updateQuantity(
+                              item.variantId,
+                              item.quantity + 1,
+                              pkg?.packageOptionId,
+                              getCartItemKey(item)
+                            )
                           }
                           disabled={item.quantity >= item.maxStock}
                           className="text-gray-500 hover:text-black cursor-pointer p-1 disabled:opacity-30"
@@ -193,7 +204,13 @@ export const CartDrawer = () => {
 
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.variantId, pkg?.packageOptionId)}
+                        onClick={() =>
+                          removeFromCart(
+                            item.variantId,
+                            pkg?.packageOptionId,
+                            getCartItemKey(item)
+                          )
+                        }
                         className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer p-1"
                       >
                         <Trash2 className="w-4 h-4 stroke-[1.5]" />
@@ -204,8 +221,8 @@ export const CartDrawer = () => {
                   {/* Price */}
                   <div className="text-right flex-shrink-0">
                     <span className="text-sm font-medium text-gray-900">
-                      Rs{' '}
-                      {(item.price * item.quantity).toLocaleString('en-US', {
+                      Rs{" "}
+                      {(item.price * item.quantity).toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
@@ -224,11 +241,11 @@ export const CartDrawer = () => {
               <div className="flex justify-between items-center">
                 <span className="text-base font-normal text-gray-900">Subtotal</span>
                 <span className="text-base font-medium text-gray-900">
-                  Rs{' '}
-                  {totalPrice.toLocaleString('en-US', {
+                  Rs{" "}
+                  {totalPrice.toLocaleString("en-US", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
-                  })}{' '}
+                  })}{" "}
                   LKR
                 </span>
               </div>

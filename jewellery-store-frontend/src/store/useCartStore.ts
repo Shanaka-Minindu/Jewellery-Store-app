@@ -2,20 +2,14 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { CartItem } from "@/types/product";
 
-interface CartState {
-  items: CartItem[];
-  isCartOpen: boolean;
-  setIsCartOpen: (open: boolean) => void;
-  addToCart: (item: CartItem) => void;
-  updateQuantity: (variantId: number, qty: number, packageOptionId?: number | null) => void;
-  removeFromCart: (variantId: number, packageOptionId?: number | null) => void;
-  clearCart: () => void;
-}
-
-const getItemKey = (item: Pick<CartItem, "variantId" | "packageOption" | "customizations">) => {
+export const getCartItemKey = (
+  item: Pick<CartItem, "variantId" | "packageOption" | "customizations">
+) => {
   const pkgId = item.packageOption?.packageOptionId ?? "default";
   const imgSignature = item.customizations?.uploadedImages?.length
-    ? item.customizations.uploadedImages.map((img) => `${img.name}:${img.dataUrl.length}`).join("|")
+    ? item.customizations.uploadedImages
+        .map((img) => `${img.name}:${img.dataUrl.length}`)
+        .join("|")
     : item.customizations?.uploadedImageUrls?.join("|") ||
       item.customizations?.uploadedImageName ||
       "";
@@ -30,6 +24,41 @@ const getItemKey = (item: Pick<CartItem, "variantId" | "packageOption" | "custom
   return `${item.variantId}::${pkgId}::${customHash}`;
 };
 
+interface CartState {
+  items: CartItem[];
+  isCartOpen: boolean;
+  setIsCartOpen: (open: boolean) => void;
+  addToCart: (item: CartItem) => void;
+  updateQuantity: (
+    variantId: number,
+    qty: number,
+    packageOptionId?: number | null,
+    itemKey?: string
+  ) => void;
+  removeFromCart: (
+    variantId: number,
+    packageOptionId?: number | null,
+    itemKey?: string
+  ) => void;
+  clearCart: () => void;
+}
+
+const matchesCartItem = (
+  item: CartItem,
+  variantId: number,
+  packageOptionId?: number | null,
+  itemKey?: string
+) => {
+  if (itemKey !== undefined) {
+    return getCartItemKey(item) === itemKey;
+  }
+  return (
+    item.variantId === variantId &&
+    (packageOptionId === undefined ||
+      (item.packageOption?.packageOptionId ?? null) === (packageOptionId ?? null))
+  );
+};
+
 export const useCartStore = create<CartState>()(
   persist(
     (set) => ({
@@ -38,8 +67,8 @@ export const useCartStore = create<CartState>()(
       setIsCartOpen: (open) => set({ isCartOpen: open }),
       addToCart: (newItem) =>
         set((state) => {
-          const newKey = getItemKey(newItem);
-          const existingIndex = state.items.findIndex((i) => getItemKey(i) === newKey);
+          const newKey = getCartItemKey(newItem);
+          const existingIndex = state.items.findIndex((i) => getCartItemKey(i) === newKey);
           if (existingIndex > -1) {
             const updatedItems = [...state.items];
             const newQty = Math.min(
@@ -59,24 +88,18 @@ export const useCartStore = create<CartState>()(
           }
           return { items: [...state.items, newItem], isCartOpen: true };
         }),
-      updateQuantity: (variantId, qty, packageOptionId) =>
+      updateQuantity: (variantId, qty, packageOptionId, itemKey) =>
         set((state) => ({
           items: state.items.map((i) =>
-            i.variantId === variantId &&
-            (packageOptionId === undefined || i.packageOption?.packageOptionId === packageOptionId)
+            matchesCartItem(i, variantId, packageOptionId, itemKey)
               ? { ...i, quantity: Math.max(1, Math.min(qty, i.maxStock)) }
               : i
           ),
         })),
-      removeFromCart: (variantId, packageOptionId) =>
+      removeFromCart: (variantId, packageOptionId, itemKey) =>
         set((state) => ({
           items: state.items.filter(
-            (i) =>
-              !(
-                i.variantId === variantId &&
-                (packageOptionId === undefined ||
-                  i.packageOption?.packageOptionId === packageOptionId)
-              )
+            (i) => !matchesCartItem(i, variantId, packageOptionId, itemKey)
           ),
         })),
       clearCart: () => set({ items: [] }),

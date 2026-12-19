@@ -16,7 +16,7 @@ export const buildPackageOptionsList = (
   const defaultOpt: FlattenedPackageOption = {
     key: "default",
     isDefault: true,
-    packageName: "Default",
+    optionName: "Default",
     packagePrice: 0,
   };
 
@@ -33,9 +33,9 @@ export const buildPackageOptionsList = (
         packageCategoryId: cat.id,
         packageCategoryTitle: cat.title,
         packageOptionId: opt.id,
-        packageName: opt.name,
+        optionName: opt.name,
         packagePrice: Number(opt.price || 0),
-        packageImage: opt.imageUrl,
+        imageUrl: opt.imageUrl,
       });
     }
   }
@@ -72,7 +72,7 @@ export const PackageOptionSelector: React.FC<PackageOptionSelectorProps> = ({
         <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
           Package options:{" "}
           <span className="font-normal text-gray-900 normal-case">
-            {selectedOption.packageName}
+            {selectedOption.optionName}
             {selectedOption.packageCategoryTitle
               ? ` (${selectedOption.packageCategoryTitle})`
               : ""}
@@ -125,11 +125,11 @@ export const PackageOptionSelector: React.FC<PackageOptionSelectorProps> = ({
                         DEFAULT Package
                       </span>
                     </div>
-                  ) : opt.packageImage ? (
+                  ) : opt.imageUrl ? (
                     <div className="relative w-full h-full">
                       <Image
-                        src={opt.packageImage}
-                        alt={opt.packageName}
+                        src={opt.imageUrl}
+                        alt={opt.optionName || ""}
                         fill
                         unoptimized
                         className="object-cover"
@@ -139,7 +139,7 @@ export const PackageOptionSelector: React.FC<PackageOptionSelectorProps> = ({
                     <div className="flex flex-col items-center justify-center text-gray-500 px-1 pt-2">
                       <ImageIcon className="w-6 h-6" />
                       <span className="text-[9px] font-medium mt-1 truncate max-w-full">
-                        {opt.packageName}
+                        {opt.optionName}
                       </span>
                     </div>
                   )}
@@ -150,7 +150,7 @@ export const PackageOptionSelector: React.FC<PackageOptionSelectorProps> = ({
                     isSelected ? "font-semibold text-gray-900" : "font-normal text-gray-500"
                   }`}
                 >
-                  {opt.packageName}
+                  {opt.optionName}
                 </span>
               </button>
             );
