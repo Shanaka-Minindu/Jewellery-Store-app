@@ -141,7 +141,7 @@ export const NavDrawer: React.FC = () => {
               </div>
 
               {/* Navigation Links List */}
-              <div className="px-6 py-4 space-y-1 text-sm tracking-wide text-gray-900">
+              <div className="px-6 py-4 space-y-1 text-sm tracking-wide  text-gray-900">
                 {/* Home */}
                 <div className="border-b border-gray-200 py-4">
                   <Link
@@ -152,7 +152,7 @@ export const NavDrawer: React.FC = () => {
                     }}
                     className="group/item inline-block relative py-1"
                   >
-                    <span className="transition-opacity group-hover/item:opacity-75">HOME</span>
+                    <span className="transition-opacity tracking-[0.22em]  group-hover/item:opacity-75">HOME</span>
                     <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
                   </Link>
                 </div>
@@ -162,13 +162,13 @@ export const NavDrawer: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleToggleMen}
-                    className="w-full flex items-center justify-between text-left group/btn cursor-pointer"
+                    className="w-full flex items-center tracking-[0.22em] justify-between text-left group/btn cursor-pointer"
                   >
                     <span
-                      className={`transition-all duration-200 ${
+                      className={`transition-all  duration-200 ${
                         isMenOpen
-                          ? 'text-xs text-gray-400 font-normal tracking-wider'
-                          : 'text-sm text-gray-900 font-medium tracking-wide'
+                          ? 'text-xs text-gray-400 font-normal '
+                          : 'text-sm text-gray-900  '
                       }`}
                     >
                       MENS
@@ -200,9 +200,9 @@ export const NavDrawer: React.FC = () => {
                                 clearGender();
                                 closeNavModal();
                               }}
-                              className="group/subitem inline-block w-fit relative text-[15px] font-medium text-gray-950 py-1 transition-colors"
+                              className="group/subitem inline-block w-fit relative text-[15px] font-stretch-normal text-gray-950 py-1 transition-colors"
                             >
-                              <span className="transition-opacity group-hover/subitem:opacity-70">
+                              <span className="transition-opacity  group-hover/subitem:opacity-70">
                                 {cat.title}
                               </span>
                               <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/subitem:w-full" />
@@ -222,10 +222,10 @@ export const NavDrawer: React.FC = () => {
                     className="w-full flex items-center justify-between text-left group/btn cursor-pointer"
                   >
                     <span
-                      className={`transition-all duration-200 ${
+                      className={`transition-all tracking-[0.22em] duration-200 ${
                         isWomenOpen
-                          ? 'text-xs text-gray-400 font-normal tracking-wider'
-                          : 'text-sm text-gray-900 font-medium tracking-wide'
+                          ? 'text-xs text-gray-400 font-normal '
+                          : 'text-sm text-gray-900  '
                       }`}
                     >
                       WOMENS
@@ -281,7 +281,7 @@ export const NavDrawer: React.FC = () => {
                     }}
                     className="group/item inline-block relative py-1"
                   >
-                    <span className="transition-opacity group-hover/item:opacity-75">LATEST DROP</span>
+                    <span className="transition-opacity tracking-[0.22em] group-hover/item:opacity-75">LATEST DROP</span>
                     <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
                   </Link>
                 </div>
@@ -296,7 +296,7 @@ export const NavDrawer: React.FC = () => {
                     }}
                     className="group/item inline-block relative py-1"
                   >
-                    <span className="transition-opacity group-hover/item:opacity-75">FLASH SALE</span>
+                    <span className="transition-opacity tracking-[0.22em] group-hover/item:opacity-75">FLASH SALE</span>
                     <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
                   </Link>
                 </div>

@@ -97,7 +97,7 @@ export const NavBar: React.FC = () => {
             <Link
               href="/"
               onClick={() => clearGender()}
-              className={`relative py-1.5 transition-colors hover:text-black ${
+              className={`relative py-1.5 transition-colors font-medium tracking-[0.22em] uppercase hover:text-black ${
                 !(isMenOpen || isWomenOpen) && pathname === "/"
                   ? "text-black"
                   : "text-gray-700"
@@ -113,7 +113,7 @@ export const NavBar: React.FC = () => {
               type="button"
               onClick={() => openMen()}
               onMouseEnter={() => openMen()}
-              className={`relative py-1.5 transition-colors hover:text-black cursor-pointer ${
+              className={`relative py-1.5 transition-colors hover:text-black font-medium tracking-[0.22em] uppercase cursor-pointer ${
                 isMenOpen ? "text-black" : "text-gray-700"
               }`}
             >
@@ -127,7 +127,7 @@ export const NavBar: React.FC = () => {
               type="button"
               onClick={() => openWomen()}
               onMouseEnter={() => openWomen()}
-              className={`relative py-1.5 transition-colors hover:text-black cursor-pointer ${
+              className={`relative py-1.5 transition-colors hover:text-black font-medium tracking-[0.22em] uppercase cursor-pointer ${
                 isWomenOpen ? "text-black" : "text-gray-700"
               }`}
             >

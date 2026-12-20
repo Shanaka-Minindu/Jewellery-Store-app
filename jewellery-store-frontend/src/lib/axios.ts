@@ -76,27 +76,20 @@ function readPersistedAuth(): { token: string | null; refreshToken: string | nul
   let token = state.token ?? null;
   let refreshToken = state.refreshToken ?? null;
 
-  if (!token && !refreshToken) {
+  if (!token || !refreshToken) {
     try {
       const raw = localStorage.getItem(AUTH_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        token = parsed?.state?.token ?? null;
-        refreshToken = parsed?.state?.refreshToken ?? null;
+        token = token ?? parsed?.state?.token ?? null;
+        refreshToken = refreshToken ?? parsed?.state?.refreshToken ?? null;
       }
     } catch {
       // ignore storage read errors
     }
   }
 
-  // If refresh token itself is expired (past 7 days), wipe expired auth data immediately
   if (refreshToken && isTokenExpired(refreshToken, 0)) {
-    clearExpiredAuthStorage();
-    return { token: null, refreshToken: null };
-  }
-
-  // If access token is expired and there's no valid refresh token, clear expired token
-  if (token && isTokenExpired(token, 0) && (!refreshToken || isTokenExpired(refreshToken, 0))) {
     clearExpiredAuthStorage();
     return { token: null, refreshToken: null };
   }
@@ -104,89 +97,69 @@ function readPersistedAuth(): { token: string | null; refreshToken: string | nul
   return { token, refreshToken };
 }
 
-let isRefreshing = false;
-let pendingQueue: Array<{
-  resolve: (token: string | null) => void;
-  reject: (err: unknown) => void;
-}> = [];
-
-function resolveQueue(error: unknown, newToken: string | null) {
-  pendingQueue.forEach((item) => {
-    if (error) {
-      item.reject(error);
-    } else {
-      item.resolve(newToken);
-    }
-  });
-  pendingQueue = [];
-}
+let refreshPromise: Promise<string> | null = null;
 
 async function refreshAccessToken(currentRefreshToken: string): Promise<string> {
-  const refreshRes = await axios.post<RefreshTokenResponse>(
-    `${AUTH_BASE_URL}/refresh-token`,
-    { refreshToken: currentRefreshToken },
-    {
-      headers: { 'Content-Type': 'application/json' },
-      withCredentials: true,
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const refreshRes = await axios.post<RefreshTokenResponse>(
+        `${AUTH_BASE_URL}/refresh-token`,
+        { refreshToken: currentRefreshToken },
+        {
+          headers: { 'Content-Type': 'application/json' },
+          withCredentials: true,
+        }
+      );
+
+      const newAccessToken = refreshRes.data.token ?? refreshRes.data.accessToken;
+      const nextRefreshToken = refreshRes.data.refreshToken ?? currentRefreshToken;
+
+      if (!newAccessToken) {
+        throw new Error('Refresh endpoint did not return a new access token');
+      }
+
+      if (typeof window !== 'undefined') {
+        useAuthStore.getState().setTokens(newAccessToken, nextRefreshToken);
+      }
+
+      return newAccessToken;
+    } finally {
+      refreshPromise = null;
     }
-  );
+  })();
 
-  const newAccessToken = refreshRes.data.token ?? refreshRes.data.accessToken;
-  const nextRefreshToken = refreshRes.data.refreshToken ?? currentRefreshToken;
-  useAuthStore.getState().removePersistedAuth();
-  if (!newAccessToken) {
-    throw new Error('Refresh endpoint did not return a new access token');
-  }
-
-  if (typeof window !== 'undefined') {
-    useAuthStore.getState().setTokens(newAccessToken, nextRefreshToken);
-  }
-
-  return newAccessToken;
+  return refreshPromise;
 }
 
 apiClient.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
-    const { token, refreshToken } = readPersistedAuth();
-
     const isAuthEndpoint =
       config.url?.includes('/login') ||
       config.url?.includes('/register') ||
       config.url?.includes('/refresh-token');
 
     if (!isAuthEndpoint) {
+      const { token, refreshToken } = readPersistedAuth();
+
       if (token && !isTokenExpired(token)) {
         if (!config.headers.Authorization) {
           config.headers.Authorization = `Bearer ${token}`;
         }
-      } else if (token && isTokenExpired(token)) {
-        // Access token expired: refresh if refreshToken is valid, otherwise drop expired header & storage
-        if (refreshToken && !isTokenExpired(refreshToken, 0)) {
-          try {
-            if (isRefreshing) {
-              const queuedToken = await new Promise<string | null>((resolve, reject) => {
-                pendingQueue.push({ resolve, reject });
-              });
-              if (queuedToken) {
-                config.headers.Authorization = `Bearer ${queuedToken}`;
-              }
-            } else {
-              isRefreshing = true;
-              const freshToken = await refreshAccessToken(refreshToken);
-              resolveQueue(null, freshToken);
-              config.headers.Authorization = `Bearer ${freshToken}`;
-            }
-          } catch (err) {
-            resolveQueue(err, null);
-            clearExpiredAuthStorage();
-            delete config.headers.Authorization;
-          } finally {
-            isRefreshing = false;
-          }
-        } else {
+      } else if (refreshToken && !isTokenExpired(refreshToken, 0)) {
+        try {
+          const freshToken = await refreshAccessToken(refreshToken);
+          config.headers.Authorization = `Bearer ${freshToken}`;
+        } catch {
           clearExpiredAuthStorage();
           delete config.headers.Authorization;
         }
+      } else if (token) {
+        clearExpiredAuthStorage();
+        delete config.headers.Authorization;
       }
     }
 
@@ -220,33 +193,15 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (isRefreshing) {
-      return new Promise<string | null>((resolve, reject) => {
-        pendingQueue.push({ resolve, reject });
-      }).then((newAccessToken) => {
-        if (newAccessToken) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        } else {
-          delete originalRequest.headers.Authorization;
-        }
-        return apiClient(originalRequest);
-      });
-    }
-
     originalRequest._retry = true;
-    isRefreshing = true;
 
     try {
       const newAccessToken = await refreshAccessToken(refreshToken);
-      resolveQueue(null, newAccessToken);
       originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
       return apiClient(originalRequest);
     } catch (refreshError) {
-      resolveQueue(refreshError, null);
       clearExpiredAuthStorage();
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   }
 );

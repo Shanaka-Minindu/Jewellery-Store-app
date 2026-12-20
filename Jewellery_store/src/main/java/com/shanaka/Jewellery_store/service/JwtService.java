@@ -49,11 +49,14 @@ public class JwtService {
         claims.put("role", role.name());
         claims.put("tokenType", "REFRESH");
 
+        long now = System.currentTimeMillis();
+        long sixMonthsMs = 1000L * 60 * 60 * 24 * 180;
+
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(userName)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + (1000L * 60 * 60 * 24 * 7))) // 7 days
+                .setIssuedAt(new Date(now))
+                .setExpiration(new Date(now + sixMonthsMs))
                 .signWith(getKey(), SignatureAlgorithm.HS256).compact();
     }
 
