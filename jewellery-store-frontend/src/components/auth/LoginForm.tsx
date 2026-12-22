@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { LoginFormValues, loginSchema } from '@/schemas/loginSchema';
+import { GoogleAuthButton } from './GoogleAuthButton';
 
 interface LoginFormProps {
   onSuccessRedirect?: string;
@@ -155,6 +156,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccessRedirect }) => {
           </Link>
         </div>
       </form>
+      <GoogleAuthButton onSuccessRedirect={onSuccessRedirect} />
     </div>
   );
 };

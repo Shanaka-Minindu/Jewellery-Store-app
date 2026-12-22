@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(request -> request
                         // 1. Auth endpoints
-                        .requestMatchers("/register", "/login", "/refresh-token").permitAll()
+                        .requestMatchers("/register", "/login", "/refresh-token", "/auth/google").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // 2. Public catalog & guest checkout endpoints (accessible to everyone)

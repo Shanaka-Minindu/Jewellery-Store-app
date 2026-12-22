@@ -44,4 +44,12 @@ export const authService = {
     });
     return response.data;
   },
+  googleLogin: async (credential: string): Promise<AuthResDto> => {
+    const response = await axios.post<AuthResDto>(
+      `${AUTH_BASE_URL}/auth/google`,
+      { credential },
+      { headers: { 'Content-Type': 'application/json' } }
+    );
+    return response.data;
+  },
 };

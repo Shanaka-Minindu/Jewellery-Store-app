@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/store/useAuthStore';
 import { RegisterFormValues, registerSchema } from '@/schemas/registerSchema';
+import { GoogleAuthButton } from './GoogleAuthButton';
 
 interface RegisterFormProps {
   onSuccessRedirect?: string;
@@ -185,13 +186,14 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSuccessRedirect })
         {/* Back to Login */}
         <div className="pt-2 text-center">
           <Link
-            href="/account/login"
+            href="/sign-in"
             className="text-xs text-gray-800 hover:text-black underline underline-offset-4"
           >
             Already have an account? Sign in
           </Link>
         </div>
       </form>
+      <GoogleAuthButton onSuccessRedirect={onSuccessRedirect} />
     </div>
   );
 };

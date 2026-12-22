@@ -33,11 +33,16 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(nullable = false,unique = true,length = 10)
+    @Column(nullable = true, unique = true, length = 15) // was nullable = false, length = 10
     private String phone;
 
-    @Column(nullable = false)
+    @Column(nullable = true) // nullable if Google-only accounts have no local password
     private String password;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 20)
+    private AuthProvider authProvider = AuthProvider.LOCAL;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
