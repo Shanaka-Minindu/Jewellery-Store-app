@@ -55,7 +55,7 @@ function computeDiscountedBasePrice(
 
 function dataUrlToFile(dataUrl: string, filename: string): File {
   const arr = dataUrl.split(",");
-  const mimeMatch = arr[0]?.match(/:(.*?);/);
+  const mimeMatch = arr[0].match(/:(.*?);/);
   const mime = mimeMatch ? mimeMatch[1] : "image/png";
   const bstr = atob(arr[1] || "");
   let n = bstr.length;
@@ -130,7 +130,9 @@ export const BuyNowCheckout: React.FC<BuyNowCheckoutProps> = ({
       if (parsed?.mode === "buy_now" && parsed?.item) {
         const snap = parsed.item;
         const qty = Math.max(1, Number(snap.quantity || 1));
-        const unitPrice = Number(snap.price ?? snap.lineTotalPrice / qty ?? 0);
+        const unitPrice = Number(
+          snap.price ?? (snap.lineTotalPrice != null ? snap.lineTotalPrice / qty : 0)
+        );
         const restored: BuyNowItem = {
           productId: Number(snap.productId || 0),
           productTitle: snap.productTitle || "Jewellery Item",
@@ -692,20 +694,6 @@ export const BuyNowCheckout: React.FC<BuyNowCheckoutProps> = ({
                   Order will be created as PENDING and redirected to the payment gateway.
                 </p>
               )}
-            </label>
-
-            <label
-              className={`flex items-center gap-3 p-4 cursor-pointer text-sm ${
-                paymentType === "CASH_ON_DELIVERY" ? "bg-gray-50/70" : "bg-white"
-              }`}
-            >
-              <input
-                type="radio"
-                value="CASH_ON_DELIVERY"
-                {...register("paymentType")}
-                className="w-4 h-4 accent-black cursor-pointer"
-              />
-              <span className="font-medium text-gray-900">Cash on Delivery (COD)</span>
             </label>
           </div>
         </section>
