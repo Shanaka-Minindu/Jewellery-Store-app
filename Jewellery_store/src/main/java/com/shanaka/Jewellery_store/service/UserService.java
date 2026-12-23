@@ -4,23 +4,30 @@ import com.shanaka.Jewellery_store.model.AuthProvider;
 import com.shanaka.Jewellery_store.model.Role;
 import com.shanaka.Jewellery_store.model.User;
 import com.shanaka.Jewellery_store.repo.UserRepo;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
+@Slf4j
 public class UserService {
 
-    @Autowired
-    private UserRepo userRepo;
+    private final UserRepo userRepo;
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
 
-    private BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(12);
-
-    public User registerUser(String firstName, String lastName, String email, String password, String phone) {
+    @Transactional
+    public User registerUser(
+            String firstName,
+            String lastName,
+            String email,
+            String password,
+            String phone
+    ) {
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedPhone = phone.trim();
 
@@ -32,13 +39,15 @@ public class UserService {
             throw new RuntimeException("Phone number is already registered.");
         }
 
-        User newUser = new User();
-        newUser.setFirstName(firstName.trim());
-        newUser.setLastName(lastName != null ? lastName.trim() : null);
-        newUser.setEmail(normalizedEmail);
-        newUser.setRole(Role.USER);
-        newUser.setPassword(encoder.encode(password));
-        newUser.setPhone(normalizedPhone);
+        User newUser = User.builder()
+                .firstName(firstName.trim())
+                .lastName(lastName != null && !lastName.isBlank() ? lastName.trim() : null)
+                .email(normalizedEmail)
+                .role(Role.USER)
+                .authProvider(AuthProvider.LOCAL)
+                .password(encoder.encode(password))
+                .phone(normalizedPhone)
+                .build();
 
         return userRepo.save(newUser);
     }
@@ -55,12 +64,19 @@ public class UserService {
                 .email(normalizedEmail)
                 .firstName(firstName != null && !firstName.isBlank() ? firstName.trim() : "User")
                 .lastName(lastName != null && !lastName.isBlank() ? lastName.trim() : null)
-                .password(encoder.encode(UUID.randomUUID().toString())) // or null if password column is nullable
+                .password(encoder.encode(UUID.randomUUID().toString()))
                 .phone(null)
                 .role(Role.USER)
                 .authProvider(AuthProvider.GOOGLE)
                 .build();
 
         return userRepo.save(newUser);
+    }
+
+    public void logoutUser(Long userId) {
+        if (userId != null) {
+            log.info("User {} logged out", userId);
+        }
+        // Hook refresh-token revocation or token-denylist cleanup here if you later persist tokens.
     }
 }

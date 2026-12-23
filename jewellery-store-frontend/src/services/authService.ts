@@ -52,4 +52,11 @@ export const authService = {
     );
     return response.data;
   },
+  logout: async (): Promise<void> => {
+    try {
+      await axios.post(`${AUTH_BASE_URL}/user/logout`);
+    } catch {
+      // Still clear client session even if the server call fails or token already expired
+    }
+  },
 };

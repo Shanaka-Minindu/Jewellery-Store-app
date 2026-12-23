@@ -277,4 +277,9 @@ public class UserProfileService {
                         .findFirst()
                         .orElse(null));
     }
+
+    public void logout(String email) {
+        // Stateless JWT setup: hook token-blacklist / refresh-token DB revocation here
+        // if you later persist refresh tokens server-side.
+    }
 }
