@@ -1,6 +1,11 @@
+'use client';
+
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import { CartItem } from "@/types/product";
+import { createEncryptedStorage } from "@/lib/encrypted-storage";
+
+const CART_STORAGE_SECRET = process.env.NEXT_PUBLIC_STORAGE_SECRET ?? "";
 
 export const getCartItemKey = (
   item: Pick<CartItem, "variantId" | "packageOption" | "customizations">
@@ -27,7 +32,9 @@ export const getCartItemKey = (
 interface CartState {
   items: CartItem[];
   isCartOpen: boolean;
+  hasHydrated: boolean;
   setIsCartOpen: (open: boolean) => void;
+  setHasHydrated: (hydrated: boolean) => void;
   addToCart: (item: CartItem) => void;
   updateQuantity: (
     variantId: number,
@@ -64,7 +71,9 @@ export const useCartStore = create<CartState>()(
     (set) => ({
       items: [],
       isCartOpen: false,
+      hasHydrated: false,
       setIsCartOpen: (open) => set({ isCartOpen: open }),
+      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       addToCart: (newItem) =>
         set((state) => {
           const newKey = getCartItemKey(newItem);
@@ -106,7 +115,11 @@ export const useCartStore = create<CartState>()(
     }),
     {
       name: "shopping-cart-storage",
+      storage: createJSONStorage(() => createEncryptedStorage(CART_STORAGE_SECRET)),
       partialize: (state) => ({ items: state.items }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );

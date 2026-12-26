@@ -1,9 +1,11 @@
 'use client';
 
+import { createEncryptedStorage } from '@/lib/encrypted-storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'USER';
+const STORAGE_SECRET = process.env.NEXT_PUBLIC_STORAGE_SECRET ?? '';
 
 export interface AuthSessionPayload {
   token: string;
@@ -100,7 +102,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'jewellery-auth-storage',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => createEncryptedStorage(STORAGE_SECRET)),
       partialize: (state) => ({
         token: state.token,
         refreshToken: state.refreshToken,
@@ -109,14 +111,14 @@ export const useAuthStore = create<AuthState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-
+    
         const refreshExpired = state.refreshToken ? isJwtExpired(state.refreshToken, 0) : false;
         const accessExpired = state.token ? isJwtExpired(state.token, 0) : false;
-
+    
         if (refreshExpired || (accessExpired && !state.refreshToken)) {
           state.removePersistedAuth();
         }
-
+    
         state.setHasHydrated(true);
       },
     }

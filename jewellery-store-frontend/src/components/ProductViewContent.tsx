@@ -37,12 +37,13 @@ import {
 } from "@/components/product/PackageOptionSelector";
 import { useAuthStore } from "@/store/useAuthStore";
 import { ProductItemSection } from "./home/ProductItemSection";
+import { useCheckoutStore } from "@/store/useCheckoutStore";
 
 interface ProductViewContentProps {
   params: Promise<{ productId: string }>;
 }
 
-export const CHECKOUT_STORAGE_KEY = "meynora_checkout_data";
+export const CHECKOUT_STORAGE_KEY = "checkout_data";
 
 type GalleryMediaItem =
   | { kind: "image"; id: string | number; url: string; alt: string }
@@ -111,6 +112,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   const { token, role } = useAuthStore();
   const isAuthorized = Boolean(token && role && ALLOWED_ROLES.has(role));
 
+  const { setCheckoutData } = useCheckoutStore();
+  
   useEffect(() => {
     params.then((p) => {
       setProductId(p.productId);
@@ -428,13 +431,13 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
   };
 
   const persistCheckoutSnapshot = (
-    mode: "cart" | "buy_now",
+    mode: 'cart' | 'buy_now',
     customizations: ProductCustomizations
   ) => {
     if (!activeSize) return;
     const { key: _key, ...cleanPackageInfo } = activePackage;
-
-    const checkoutRecord = {
+  
+    setCheckoutData({
       mode,
       savedAt: new Date().toISOString(),
       item: {
@@ -445,8 +448,8 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         colorVariantId: selectedColorVariant.id,
         colorName: selectedColorVariant.color.colorName,
         colorCode: selectedColorVariant.color.colorCode,
-        size: activeSize.size || "",
-        itemCode: activeSize.itemCode || "",
+        size: activeSize.size || '',
+        itemCode: activeSize.itemCode || '',
         quantity,
         lineTotalPrice,
         image: primaryDisplayImage,
@@ -455,13 +458,7 @@ export default function ProductViewContent({ params }: ProductViewContentProps) 
         customizations,
         priceBreakdown,
       },
-    };
-
-    try {
-      localStorage.setItem(CHECKOUT_STORAGE_KEY, JSON.stringify(checkoutRecord));
-    } catch (storageErr) {
-      console.error("Failed to persist checkout data to localStorage", storageErr);
-    }
+    });
   };
 
   const handleAddToCart = async () => {
