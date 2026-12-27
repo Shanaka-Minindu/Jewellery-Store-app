@@ -5,8 +5,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
 export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'USER';
-const STORAGE_SECRET = process.env.NEXT_PUBLIC_STORAGE_SECRET ?? '';
-
+const STORAGE_SECRET = process.env.NEXT_PUBLIC_STORAGE_SECRET ?? 'hello2imauth43';
 export interface AuthSessionPayload {
   token: string;
   refreshToken: string;
@@ -111,14 +110,14 @@ export const useAuthStore = create<AuthState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
-    
+
         const refreshExpired = state.refreshToken ? isJwtExpired(state.refreshToken, 0) : false;
         const accessExpired = state.token ? isJwtExpired(state.token, 0) : false;
-    
+
         if (refreshExpired || (accessExpired && !state.refreshToken)) {
           state.removePersistedAuth();
         }
-    
+
         state.setHasHydrated(true);
       },
     }

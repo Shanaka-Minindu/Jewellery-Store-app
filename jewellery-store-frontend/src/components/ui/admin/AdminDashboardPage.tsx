@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, PackageCheck, ShoppingBag } from "lucide-react";
+import { ArrowRight, LogOut, PackageCheck, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { useAdminDashboardStore } from "@/store/useAdminDashboardStore";
 import { StockRanOutAlarms } from "./StockRanOutAlarms";
+import { BackupNowCard } from "./BackupNowCard";
+import { authService } from "@/services/authService";
+import { useAuthStore } from "@/store/useAuthStore";
+import { useRouter } from "next/navigation";
 
 export const AdminDashboardPage: React.FC = () => {
   const {
@@ -14,18 +18,36 @@ export const AdminDashboardPage: React.FC = () => {
     isLoadingSummary,
     fetchDashboardSummary,
   } = useAdminDashboardStore();
-
+  const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+    const clearSession = useAuthStore((state) => state.clearSession);
+  const router = useRouter();
+    const AUTH_STORAGE_KEY = "jewellery-auth-storage";
   useEffect(() => {
     fetchDashboardSummary().catch((err) => {
       console.error("Failed to fetch dashboard summary", err);
       toast.error("Failed to load order counts.");
     });
   }, [fetchDashboardSummary]);
-
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    try {
+      await authService.logout();
+    } finally {
+      clearSession();
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      }
+      toast.success("Logged out.");
+      router.replace("/account/login");
+      setIsLoggingOut(false);
+    }
+  };
   return (
     <div className="min-h-screen bg-gray-50/60">
       <div className="max-w-5xl mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8">
         {/* Page Header */}
+        <div className="flex items-center justify-between">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">
             Admin Dashboard
@@ -33,8 +55,18 @@ export const AdminDashboardPage: React.FC = () => {
           <p className="text-sm text-gray-500">
             Live order fulfillment overview and low-stock inventory alerts.
           </p>
+          
         </div>
-
+        <button
+            type="button"
+            onClick={handleLogout}
+            disabled={isLoggingOut}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
+          </button></div>
+          <BackupNowCard/>
         {/* Top Order Status Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-7">
           {/* New Orders Card */}

@@ -1,13 +1,5 @@
-aws:
-  s3:
-    region: us-east-1
-    bucket-name: jewellery-store-image
-    access-key: ${AWS_ACCESS_KEY_ID}
-    secret-key: ${AWS_SECRET_ACCESS_KEY}
-
-
 application:
-    name: Jewellery_store
+  name: Jewellery_store
 
 spring:
   profiles:
@@ -34,12 +26,25 @@ spring:
               - profile
               - email
 
-
 jwt:
   secret: ${JWT_SECRET}
+
+aws:
+  s3:
+    region: ${AWS_REGION:us-east-1}
+    bucket-name: ${AWS_S3_BUCKET_NAME:jewellery-store-image}
+    access-key: ${AWS_ACCESS_KEY_ID}
+    secret-key: ${AWS_SECRET_ACCESS_KEY}
 
 app:
   google:
     client-id: ${GOOGLE_CLIENT_ID}
   cors:
-    allowed-origins : ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  backup:
+    s3-bucket: ${AWS_S3_BACKUP_BUCKET:${AWS_S3_BUCKET_NAME:jewellery-store-image}}
+    s3-region: ${AWS_S3_BACKUP_REGION:${AWS_REGION:us-east-1}}
+    prefix: ${BACKUP_S3_PREFIX:backups/jstore}
+    latest-key: ${BACKUP_LATEST_KEY:backups/jstore/jstore-latest.sql.gz}
+    script-path: ${BACKUP_SCRIPT_PATH:/opt/jewellery-store/backup-db.sh}
+    use-sdk-upload: ${BACKUP_USE_SDK_UPLOAD:false}
