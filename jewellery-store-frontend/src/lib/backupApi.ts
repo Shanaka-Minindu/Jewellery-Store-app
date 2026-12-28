@@ -8,6 +8,9 @@ export interface BackupStatusResponse {
   sizeBytes: number;
   uploadedAt?: string;
   source?: string;
+  nextAutomaticAt?: string;
+  intervalHours?: number;
+  lastError?: string;
   message: string;
 }
 

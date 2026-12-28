@@ -13,6 +13,9 @@ public class BackupResponseDto {
     private String snapshotKey;
     private long sizeBytes;
     private Instant uploadedAt;
-    private String source; // "MANUAL" or "SCHEDULED"
+    private String source; // "MANUAL" or "AUTOMATIC"
+    private Instant nextAutomaticAt;
+    private Long intervalHours; // null when automatic backups are off
+    private String lastError; // why the last automatic backup failed
     private String message;
 }

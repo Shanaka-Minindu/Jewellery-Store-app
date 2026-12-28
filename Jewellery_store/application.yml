@@ -66,10 +66,12 @@ app:
     client-id: ${GOOGLE_CLIENT_ID}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # Database backups to S3. The bucket must be private: never the product image bucket.
   backup:
-    s3-bucket: ${AWS_S3_BACKUP_BUCKET:${AWS_S3_BUCKET_NAME:jewellery-store-image}}
+    s3-bucket: ${AWS_S3_BACKUP_BUCKET:}
     s3-region: ${AWS_S3_BACKUP_REGION:${AWS_REGION:us-east-1}}
-    prefix: ${BACKUP_S3_PREFIX:backups/jstore}
-    latest-key: ${BACKUP_LATEST_KEY:backups/jstore/jstore-latest.sql.gz}
-    script-path: ${BACKUP_SCRIPT_PATH:/opt/jewellery-store/backup-db.sh}
-    use-sdk-upload: ${BACKUP_USE_SDK_UPLOAD:false}
+    # Each environment has its own folder, so a local copy can't replace the live shop's backup.
+    prefix: ${BACKUP_S3_PREFIX:backups/jstore-${SPRING_PROFILES_ACTIVE:local}}
+    automatic: ${BACKUP_AUTOMATIC:true}
+    interval-hours: ${BACKUP_INTERVAL_HOURS:12}
+    mysqldump-path: ${MYSQLDUMP_PATH:mysqldump}

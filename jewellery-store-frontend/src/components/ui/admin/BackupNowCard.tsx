@@ -16,6 +16,11 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, idx)).toFixed(1)} ${units[idx]}`;
 }
 
+function nextBackupText(nextAt: string): string {
+  const next = new Date(nextAt);
+  return next.getTime() <= Date.now() ? ", next one due now" : `, next ${next.toLocaleString()}`;
+}
+
 export const BackupNowCard: React.FC = () => {
   const [status, setStatus] = useState<BackupStatusResponse | null>(null);
   const [isBackingUp, setIsBackingUp] = useState(false);
@@ -55,9 +60,22 @@ export const BackupNowCard: React.FC = () => {
           <h2 className="text-lg font-bold text-gray-900">S3 Database Backup</h2>
           <p className="text-sm text-gray-500">
             {status?.uploadedAt
-              ? `Latest: ${new Date(status.uploadedAt).toLocaleString()} (${formatBytes(status.sizeBytes)})`
-              : status?.message || "Creates and updates jstore-latest.sql.gz plus a daily snapshot in S3."}
+              ? `Latest: ${new Date(status.uploadedAt).toLocaleString()} (${formatBytes(status.sizeBytes)}${
+                  status.source ? `, ${status.source.toLowerCase()}` : ""
+                })`
+              : status?.message || "Saves a copy of the whole database to S3."}
           </p>
+          {status?.intervalHours && (
+            <p className="text-sm text-gray-500">
+              {`Automatic: every ${status.intervalHours} hours`}
+              {status.nextAutomaticAt && nextBackupText(status.nextAutomaticAt)}
+            </p>
+          )}
+          {status?.lastError && (
+            <p role="alert" className="text-sm font-medium text-red-600">
+              {status.lastError}
+            </p>
+          )}
         </div>
       </div>
 
