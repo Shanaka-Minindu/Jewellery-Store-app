@@ -108,7 +108,7 @@ export const HeroVideoSection: React.FC<HeroVideoSectionProps> = ({
             <br />
             Picked Carefully For Your Unique Taste To Take Your Outfit To The Next Level.
             <br />
-            Shop From The Beautiful Meynora Collection.
+            Shop From The Beautiful Ruby and Rue Collection.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
