@@ -1,0 +1,18 @@
+[Unit]
+Description=Ruby & Rue frontend (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shop
+WorkingDirectory=/opt/rubyandrue/current/frontend
+Environment=NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3000
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

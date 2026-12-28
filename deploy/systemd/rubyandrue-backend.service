@@ -1,0 +1,19 @@
+[Unit]
+Description=Ruby & Rue backend (Spring Boot)
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+User=shop
+WorkingDirectory=/opt/rubyandrue/current/backend
+EnvironmentFile=/etc/rubyandrue/backend.env
+ExecStart=/usr/bin/java -Xmx1g -jar app.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

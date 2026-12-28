@@ -64,6 +64,10 @@ app:
     template-language: ${WHATSAPP_TEMPLATE_LANGUAGE:en}
   google:
     client-id: ${GOOGLE_CLIENT_ID}
+  # Staff who sign in with Google. Comma-separated emails.
+  staff:
+    super-admins: ${APP_STAFF_SUPER_ADMINS:}
+    admins: ${APP_STAFF_ADMINS:}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
   # Database backups to S3. The bucket must be private: never the product image bucket.

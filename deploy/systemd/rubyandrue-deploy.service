@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy the newest Ruby & Rue commit
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=shop
+ExecStart=/opt/rubyandrue/repo/deploy/deploy.sh
+TimeoutStartSec=30min
+Nice=10

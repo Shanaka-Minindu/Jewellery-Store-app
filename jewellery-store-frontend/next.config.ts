@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Builds a small self-contained server for deploy/deploy.sh
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
