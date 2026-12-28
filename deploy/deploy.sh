@@ -89,7 +89,8 @@ main() {
   fi
 
   rm -f "$APP/failed"
-  ls -1dt "$APP"/releases/* | grep -vxF "$new" | tail -n +"$KEEP" | xargs -r rm -rf --
+  # grep finds nothing on the first deploy, which is fine
+  ls -1dt "$APP"/releases/* | { grep -vxF "$new" || true; } | tail -n +"$KEEP" | xargs -r rm -rf --
   echo "LIVE: $commit"
 }
 

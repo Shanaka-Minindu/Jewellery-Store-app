@@ -30,6 +30,9 @@ if ! node -v 2>/dev/null | grep -q '^v22\.'; then
   apt-get install -y -q nodejs
 fi
 
+# Order times are saved in the server's time zone
+timedatectl set-timezone "${TIMEZONE:-Asia/Colombo}"
+
 echo "== 2. Firewall: only SSH and web traffic"
 ufw allow OpenSSH
 ufw allow 'Nginx Full'
