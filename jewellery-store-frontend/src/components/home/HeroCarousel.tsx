@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { CarouselItem } from "@/types/carousel";
-import { carouselService } from "@/services/carouselService";
 import {
   getCarouselAlignClasses,
   getCarouselFontClass,
@@ -14,7 +13,7 @@ import {
 } from "@/lib/carouselStyles";
 
 interface HeroCarouselProps {
-  initialItems?: CarouselItem[];
+  items: CarouselItem[];
   autoPlayIntervalMs?: number;
 }
 
@@ -23,46 +22,11 @@ function isExternalUrl(path: string): boolean {
 }
 
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({
-  initialItems = [],
+  items,
   autoPlayIntervalMs = 6000,
 }) => {
-  const [items, setItems] = useState<CarouselItem[]>(initialItems);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (initialItems.length > 0) {
-      setItems(initialItems);
-      return;
-    }
-
-    let mounted = true;
-    carouselService
-      .getPublicCarouselItems()
-      .then((data) => {
-        if (!mounted || !Array.isArray(data)) return;
-        const sorted = data
-          .filter((it: CarouselItem & { active?: boolean }) => {
-            const activeFlag = it.isActive ?? it.active ?? true;
-            return Boolean(activeFlag && it.mediaUrl);
-          })
-          .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-        setItems(sorted);
-      })
-      .catch(() => {
-        // Ignore error gracefully
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [initialItems]);
-
-  useEffect(() => {
-    if (activeIndex >= items.length && items.length > 0) {
-      setActiveIndex(0);
-    }
-  }, [items.length, activeIndex]);
 
   const goToPrev = useCallback(() => {
     if (items.length <= 1) return;
@@ -110,7 +74,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   return (
     <section
       aria-label="Featured collections carousel"
-      className="relative w-full h-[80vh] min-h-[600px] overflow-hidden bg-neutral-950 select-none"
+      className="@container relative w-full aspect-video overflow-hidden bg-neutral-950 select-none"
     >
       {/* Slides Layer */}
       {items.map((slide, idx) => {
@@ -152,10 +116,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       })}
 
       {/* Overlay Content Layer */}
-      <div className="relative z-20 h-full max-w-7xl mx-auto px-6 sm:px-12 lg:px-16 flex items-center">
+      <div className="absolute inset-0 z-20 max-w-7xl mx-auto px-6 sm:px-12 lg:px-16 flex items-center">
         <div
           key={currentItem.id}
-          className={`w-full flex flex-col gap-4 sm:gap-5 transition-all duration-500 ${alignClasses.container}`}
+          className={`w-full flex flex-col gap-[clamp(6px,1.6cqw,20px)] transition-all duration-500 ${alignClasses.container}`}
         >
           {currentItem.topText && currentItem.topText.trim() && (
             <p
@@ -176,21 +140,21 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
           {currentItem.subHeading && currentItem.subHeading.trim() && (
             <p
               style={{ color: currentItem.subHeadingColor || "#F3F4F6" }}
-              className={`whitespace-pre-line leading-relaxed max-w-2xl drop-shadow-xs ${subHeadingFontClass} ${subHeadingSizeClass} ${alignClasses.text}`}
+              className={`whitespace-pre-line leading-snug sm:leading-relaxed max-w-2xl max-sm:line-clamp-2 drop-shadow-xs ${subHeadingFontClass} ${subHeadingSizeClass} ${alignClasses.text}`}
             >
               {currentItem.subHeading}
             </p>
           )}
 
           {showButton && (
-            <div className={`pt-3 flex ${alignClasses.buttons}`}>
+            <div className={`sm:pt-3 flex ${alignClasses.buttons}`}>
               {isExternalUrl(redirectTarget) ? (
                 <a
                   href={redirectTarget}
                   target="_blank"
                   rel="noopener noreferrer"
                   style={buttonStyle}
-                  className="inline-flex items-center justify-center gap-3 rounded-full text-xs sm:text-sm font-semibold uppercase tracking-[0.16em] px-7 sm:px-9 py-3.5 sm:py-4 shadow-lg transition-all hover:opacity-90 hover:-translate-y-0.5"
+                  className="inline-flex items-center justify-center gap-2 sm:gap-3 rounded-full text-[clamp(9px,1.1cqw,14px)] font-semibold uppercase tracking-[0.16em] px-[clamp(14px,2.8cqw,36px)] py-[clamp(7px,1.25cqw,16px)] shadow-lg transition-all hover:opacity-90 hover:-translate-y-0.5"
                 >
                   <span>{currentItem.buttonText}</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
@@ -199,7 +163,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                 <Link
                   href={redirectTarget}
                   style={buttonStyle}
-                  className="inline-flex items-center justify-center gap-3 rounded-full text-xs sm:text-sm font-semibold uppercase tracking-[0.16em] px-7 sm:px-9 py-3.5 sm:py-4 shadow-lg transition-all hover:opacity-90 hover:-translate-y-0.5"
+                  className="inline-flex items-center justify-center gap-2 sm:gap-3 rounded-full text-[clamp(9px,1.1cqw,14px)] font-semibold uppercase tracking-[0.16em] px-[clamp(14px,2.8cqw,36px)] py-[clamp(7px,1.25cqw,16px)] shadow-lg transition-all hover:opacity-90 hover:-translate-y-0.5"
                 >
                   <span>{currentItem.buttonText}</span>
                   <span className="w-1.5 h-1.5 rounded-full bg-current opacity-85" />
@@ -235,8 +199,8 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
 
       {/* Bottom Indicators & Play/Pause */}
       {items.length > 1 && (
-        <div className="z-20 absolute bottom-6 inset-x-0 flex items-center justify-center gap-3">
-          <div className="flex items-center gap-2 bg-black/35 backdrop-blur-xs px-3.5 py-2 rounded-full border border-white/15">
+        <div className="z-20 absolute bottom-1.5 sm:bottom-6 inset-x-0 flex items-center justify-center gap-3">
+          <div className="flex items-center gap-2 bg-black/35 backdrop-blur-xs px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full border border-white/15">
             {items.map((slide, idx) => {
               const active = idx === activeIndex;
               return (
@@ -245,7 +209,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                   type="button"
                   onClick={() => setActiveIndex(idx)}
                   aria-label={`Go to slide ${idx + 1}: ${slide.mainTitle}`}
-                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                  className={`h-1.5 sm:h-2 rounded-full transition-all cursor-pointer ${
                     active ? "w-7 bg-white" : "w-2 bg-white/45 hover:bg-white/75"
                   }`}
                 />
@@ -257,7 +221,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
             type="button"
             onClick={() => setIsPaused((prev) => !prev)}
             aria-label={isPaused ? "Play carousel" : "Pause carousel"}
-            className="w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 backdrop-blur-xs text-white flex items-center justify-center border border-white/15 transition-colors cursor-pointer"
+            className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-black/35 hover:bg-black/60 backdrop-blur-xs text-white flex items-center justify-center border border-white/15 transition-colors cursor-pointer"
           >
             {isPaused ? (
               <Play className="w-3.5 h-3.5" />

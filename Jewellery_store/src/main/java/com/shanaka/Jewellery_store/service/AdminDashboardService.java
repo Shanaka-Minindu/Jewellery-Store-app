@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 @Service
 @RequiredArgsConstructor
@@ -74,16 +73,7 @@ public class AdminDashboardService {
         }
 
         BigDecimal sellingPrice = sv.getSellingPrice() != null ? sv.getSellingPrice() : BigDecimal.ZERO;
-        BigDecimal effectivePrice = sellingPrice;
-
-        if (sv.getSalePrice() != null && sv.getSalePrice().compareTo(BigDecimal.ZERO) > 0) {
-            effectivePrice = sv.getSalePrice();
-        } else if (sv.getDiscount() != null && sv.getDiscount().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal multiplier = BigDecimal.ONE.subtract(
-                    sv.getDiscount().divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP)
-            );
-            effectivePrice = sellingPrice.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
-        }
+        BigDecimal effectivePrice = sv.getSellingPrice() != null ? sv.getEffectivePrice() : BigDecimal.ZERO;
 
         int qty = sv.getQuantity() != null ? sv.getQuantity() : 0;
 

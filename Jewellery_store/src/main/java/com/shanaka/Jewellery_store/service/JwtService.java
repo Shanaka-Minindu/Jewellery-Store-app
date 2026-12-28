@@ -117,6 +117,10 @@ public class JwtService {
         return extractExpiration(token).before(new Date());
     }
 
+    public Date extractIssuedAt(String token) {
+        return extractClaim(token, Claims::getIssuedAt);
+    }
+
     private Date extractExpiration(String token) {
         return extractClaim(token,Claims::getExpiration);
     }

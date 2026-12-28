@@ -4,10 +4,18 @@ import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.model.*;
 import com.shanaka.Jewellery_store.repo.*;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -130,13 +138,29 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<AllProductResDto> getAllProducts(AllProductsReqWithFiltersDto req, boolean includeHidden) {
+        return findProducts(req, includeHidden).map(this::mapToAllProductResDto).getContent();
+    }
+
+    @Transactional(readOnly = true)
+    public ProductPageResDto getStoreProducts(AllProductsReqWithFiltersDto req) {
+        Page<AllProductResDto> page = findProducts(req, false).map(this::mapToAllProductResDto);
+        return ProductPageResDto.builder()
+                .products(page.getContent())
+                .totalProducts(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .build();
+    }
+
+    private Page<Product> findProducts(AllProductsReqWithFiltersDto req, boolean includeHidden) {
         int page = (req.getPageNumber() != null && req.getPageNumber() >= 0) ? req.getPageNumber() : 0;
         int size = (req.getProductsPerPage() != null && req.getProductsPerPage() > 0) ? req.getProductsPerPage() : 12;
 
+        // The order is set in the specification, because best selling and price need subqueries
         Pageable pageable = PageRequest.of(page, size);
 
         Specification<Product> spec = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
+            List<Predicate> variantPredicates = new ArrayList<>();
 
             if (!includeHidden) {
                 predicates.add(criteriaBuilder.isFalse(root.get("isHidden")));
@@ -149,13 +173,19 @@ public class ProductService {
                     (req.getSizes() != null && !req.getSizes().isEmpty()) ||
                             req.getLeastPrice() != null ||
                             req.getMaxPrice() != null ||
-                            req.isSaleOrDiscountItem();
+                            req.isSaleOrDiscountItem() ||
+                            req.isOnSale() ||
+                            Boolean.TRUE.equals(req.getInStock());
 
             boolean needsColorJoin =
                     (req.getColorIds() != null && !req.getColorIds().isEmpty()) || needsSizeJoin;
 
+            // Variants are matched in a subquery so each product is one row, which sorting relies on
+            Subquery<Long> matchingProducts = query.subquery(Long.class);
             if (needsColorJoin) {
-                colorJoin = root.join("variants", JoinType.LEFT);
+                Root<Product> candidate = matchingProducts.from(Product.class);
+                matchingProducts.select(candidate.get("id"));
+                colorJoin = candidate.join("variants", JoinType.LEFT);
             }
             if (needsSizeJoin && colorJoin != null) {
                 sizeJoin = colorJoin.join("sizeVariants", JoinType.LEFT);
@@ -166,11 +196,11 @@ public class ProductService {
             }
 
             if (req.getColorIds() != null && !req.getColorIds().isEmpty() && colorJoin != null) {
-                predicates.add(colorJoin.get("color").get("id").in(req.getColorIds()));
+                variantPredicates.add(colorJoin.get("color").get("id").in(req.getColorIds()));
             }
 
             if (req.getSizes() != null && !req.getSizes().isEmpty() && sizeJoin != null) {
-                predicates.add(sizeJoin.get("size").in(req.getSizes()));
+                variantPredicates.add(sizeJoin.get("size").in(req.getSizes()));
             }
 
             if (req.isNewArrival()) {
@@ -179,16 +209,39 @@ public class ProductService {
 
             if (sizeJoin != null) {
                 if (req.getLeastPrice() != null) {
-                    predicates.add(criteriaBuilder.greaterThanOrEqualTo(sizeJoin.get("sellingPrice"), req.getLeastPrice()));
+                    variantPredicates.add(criteriaBuilder.greaterThanOrEqualTo(
+                            effectivePriceTimes100(sizeJoin, criteriaBuilder), req.getLeastPrice().movePointRight(2)));
                 }
                 if (req.getMaxPrice() != null) {
-                    predicates.add(criteriaBuilder.lessThanOrEqualTo(sizeJoin.get("sellingPrice"), req.getMaxPrice()));
+                    variantPredicates.add(criteriaBuilder.lessThanOrEqualTo(
+                            effectivePriceTimes100(sizeJoin, criteriaBuilder), req.getMaxPrice().movePointRight(2)));
                 }
                 if (req.isSaleOrDiscountItem()) {
                     Predicate hasDiscount = criteriaBuilder.greaterThan(sizeJoin.get("discount"), BigDecimal.ZERO);
                     Predicate hasSalePrice = criteriaBuilder.greaterThan(sizeJoin.get("salePrice"), BigDecimal.ZERO);
-                    predicates.add(criteriaBuilder.or(hasDiscount, hasSalePrice));
+                    variantPredicates.add(criteriaBuilder.or(hasDiscount, hasSalePrice));
                 }
+                if (Boolean.TRUE.equals(req.getInStock())) {
+                    variantPredicates.add(criteriaBuilder.greaterThan(sizeJoin.get("quantity"), 0));
+                }
+                if (req.isOnSale()) {
+                    // Also leaves out null, which never compares as greater
+                    variantPredicates.add(criteriaBuilder.greaterThan(sizeJoin.get("salePrice"), BigDecimal.ZERO));
+                }
+            }
+
+            if (needsColorJoin) {
+                matchingProducts.where(variantPredicates.toArray(new Predicate[0]));
+                predicates.add(root.get("id").in(matchingProducts));
+            }
+
+            if (Boolean.FALSE.equals(req.getInStock())) {
+                Subquery<Long> sizeInStock = query.subquery(Long.class);
+                Root<ProductSizeVariant> stockedSize = sizeInStock.from(ProductSizeVariant.class);
+                sizeInStock.select(stockedSize.get("id")).where(
+                        criteriaBuilder.equal(stockedSize.get("colorVariant").get("product"), root),
+                        criteriaBuilder.greaterThan(stockedSize.get("quantity"), 0));
+                predicates.add(criteriaBuilder.not(criteriaBuilder.exists(sizeInStock)));
             }
 
             if (req.getSearchKeyWord() != null && !req.getSearchKeyWord().trim().isEmpty()) {
@@ -196,18 +249,66 @@ public class ProductService {
                 predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("title")), pattern));
             }
 
-            if (query != null) {
-                query.distinct(true);
+            // The same specification also builds the count query, which must not be ordered
+            if (Product.class.equals(query.getResultType())) {
+                query.orderBy(productOrder(req.getSort(), root, query, criteriaBuilder));
             }
 
             return criteriaBuilder.and(predicates.toArray(new Predicate[0]));
         };
 
-        List<Product> products = productRepo.findAll(spec, pageable).getContent();
+        return productRepo.findAll(spec, pageable);
+    }
 
-        return products.stream()
-                .map(this::mapToAllProductResDto)
-                .collect(Collectors.toList());
+    // Every order ends with the unique id, so products never repeat or go missing between pages
+    private List<Order> productOrder(ProductSort sort, Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
+        if (sort == null) {
+            return List.of(cb.asc(root.get("id")));
+        }
+        Order newestFirst = cb.desc(root.get("id"));
+        if (sort == ProductSort.NEWEST) {
+            return List.of(newestFirst);
+        }
+        if (sort == ProductSort.BEST_SELLING) {
+            return List.of(cb.desc(unitsSold(root, query, cb)), newestFirst);
+        }
+        // Products with a hidden price go last, so their position doesn't give the price away
+        Order hiddenPricesLast = cb.asc(cb.selectCase().when(cb.isTrue(root.get("hidePrice")), 1).otherwise(0));
+        Subquery<BigDecimal> price = lowestPrice(root, query, cb);
+        return List.of(
+                hiddenPricesLast,
+                sort == ProductSort.PRICE_LOW_TO_HIGH ? cb.asc(price) : cb.desc(price),
+                newestFirst);
+    }
+
+    private Subquery<Long> unitsSold(Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
+        Subquery<Long> sold = query.subquery(Long.class);
+        Root<OrderItem> item = sold.from(OrderItem.class);
+        Join<OrderItem, com.shanaka.Jewellery_store.model.Order> order = item.join("order");
+        return sold.select(cb.coalesce(cb.sumAsLong(item.get("quantity")), 0L)).where(
+                cb.equal(item.get("product"), root),
+                cb.notEqual(order.get("orderStatus"), OrderStatus.CANCELLED),
+                cb.not(order.get("paymentStatus").in(PaymentStatus.FAILED, PaymentStatus.REFUNDED)));
+    }
+
+    // The price shown on the product card: the cheapest size after its sale price or discount
+    private Subquery<BigDecimal> lowestPrice(Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
+        Subquery<BigDecimal> lowest = query.subquery(BigDecimal.class);
+        Root<ProductSizeVariant> size = lowest.from(ProductSizeVariant.class);
+        return lowest.select(cb.min(effectivePriceTimes100(size, cb)))
+                .where(cb.equal(size.get("colorVariant").get("product"), root));
+    }
+
+    // Query version of ProductSizeVariant.getEffectivePrice, times 100 to avoid dividing
+    private Expression<BigDecimal> effectivePriceTimes100(Path<ProductSizeVariant> size, CriteriaBuilder cb) {
+        BigDecimal hundred = BigDecimal.valueOf(100);
+        Expression<BigDecimal> selling = size.get("sellingPrice");
+        Expression<BigDecimal> sale = size.get("salePrice");
+        Expression<BigDecimal> discount = size.get("discount");
+        return cb.<BigDecimal>selectCase()
+                .when(cb.greaterThan(sale, BigDecimal.ZERO), cb.prod(sale, hundred))
+                .when(cb.greaterThan(discount, BigDecimal.ZERO), cb.prod(selling, cb.diff(hundred, discount)))
+                .otherwise(cb.prod(selling, hundred));
     }
 
     @Transactional(readOnly = true)

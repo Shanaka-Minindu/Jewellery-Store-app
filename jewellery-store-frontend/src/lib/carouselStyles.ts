@@ -55,45 +55,47 @@ export function getCarouselFontClass(fontStyle?: string | null): string {
   return found ? found.className : "font-serif tracking-tight";
 }
 
+// Text sizes scale with the carousel's own width (cqw), so the wording keeps the
+// same proportions at every 16:9 size. The parent must have the `@container` class.
 export function getTopTextSizeClass(size?: string | null): string {
   switch (size) {
     case "SM":
-      return "text-[10px] sm:text-xs tracking-[0.2em]";
+      return "text-[clamp(8px,0.95cqw,12px)] tracking-[0.2em]";
     case "LG":
-      return "text-xs sm:text-base tracking-[0.22em]";
+      return "text-[clamp(9px,1.25cqw,16px)] tracking-[0.22em]";
     case "XL":
-      return "text-sm sm:text-lg tracking-[0.24em]";
+      return "text-[clamp(10px,1.4cqw,18px)] tracking-[0.24em]";
     case "MD":
     default:
-      return "text-[11px] sm:text-sm tracking-[0.22em]";
+      return "text-[clamp(8px,1.1cqw,14px)] tracking-[0.22em]";
   }
 }
 
 export function getTitleSizeClass(size?: string | null): string {
   switch (size) {
     case "SM":
-      return "text-2xl sm:text-4xl lg:text-5xl";
+      return "text-[clamp(16px,3.75cqw,48px)]";
     case "MD":
-      return "text-3xl sm:text-5xl lg:text-6xl";
+      return "text-[clamp(18px,4.7cqw,60px)]";
     case "XL":
-      return "text-5xl sm:text-7xl lg:text-8xl";
+      return "text-[clamp(24px,7.5cqw,96px)]";
     case "LG":
     default:
-      return "text-4xl sm:text-6xl lg:text-7xl";
+      return "text-[clamp(20px,5.6cqw,72px)]";
   }
 }
 
 export function getSubHeadingSizeClass(size?: string | null): string {
   switch (size) {
     case "SM":
-      return "text-xs sm:text-sm lg:text-base";
+      return "text-[clamp(10px,1.25cqw,16px)]";
     case "LG":
-      return "text-base sm:text-xl lg:text-2xl";
+      return "text-[clamp(12px,1.9cqw,24px)]";
     case "XL":
-      return "text-lg sm:text-2xl lg:text-3xl";
+      return "text-[clamp(13px,2.35cqw,30px)]";
     case "MD":
     default:
-      return "text-sm sm:text-lg lg:text-xl";
+      return "text-[clamp(11px,1.56cqw,20px)]";
   }
 }
 

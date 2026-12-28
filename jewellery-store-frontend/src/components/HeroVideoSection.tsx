@@ -1,6 +1,6 @@
 'use client';
 
-import { useNavSateStore } from '@/store/navStore';
+import { useNavStore } from '@/store/navStore';
 import React, { useEffect, useRef, useState } from 'react';
 import { HomepageSection2 } from './home/HomepageSection2';
 
@@ -21,7 +21,7 @@ export const HeroVideoSection: React.FC<HeroVideoSectionProps> = ({
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
 
 
-  const {openAll} = useNavSateStore();
+  const openNav = useNavStore((state) => state.openNav);
 
   // Defer heavy video byte loading until hero is near/in viewport
   useEffect(() => {
@@ -51,7 +51,7 @@ export const HeroVideoSection: React.FC<HeroVideoSectionProps> = ({
   }, [shouldLoadVideo]);
 
   const handleViewCollection = () => {
-    openAll()
+    openNav(['men', 'women']);
   };
 
   return (

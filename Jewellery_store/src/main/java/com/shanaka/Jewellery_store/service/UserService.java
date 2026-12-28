@@ -10,6 +10,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
@@ -71,6 +73,18 @@ public class UserService {
                 .build();
 
         return userRepo.save(newUser);
+    }
+
+    /** False when the account is gone or its password was reset after this refresh token was issued. */
+    @Transactional(readOnly = true)
+    public boolean isRefreshTokenStillValid(String email, Instant issuedAt) {
+        User user = userRepo.findByEmail(email);
+        if (user == null) {
+            return false;
+        }
+        // JWT timestamps only have second precision
+        return user.getPasswordChangedAt() == null
+                || !issuedAt.isBefore(user.getPasswordChangedAt().truncatedTo(ChronoUnit.SECONDS));
     }
 
     public void logoutUser(Long userId) {

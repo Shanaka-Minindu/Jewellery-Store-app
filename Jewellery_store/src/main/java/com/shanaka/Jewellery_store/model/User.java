@@ -5,6 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +39,10 @@ public class User {
 
     @Column(nullable = true) // nullable if Google-only accounts have no local password
     private String password;
+
+    // Refresh tokens issued before this moment are rejected
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
 
     @Builder.Default
     @Enumerated(EnumType.STRING)

@@ -1,5 +1,6 @@
 "use client";
 
+import { getExtraPrices, getOrderErrorMessage } from "@/lib/checkoutPricing";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -187,21 +188,17 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       const fresh = revalidatedMap[variantId];
       const qty = Number(raw.quantity ?? 1);
 
-      const pkg = (raw.packageOption || {}) as Record<string, any>;
-      const pkgExtra = Number(pkg.packagePrice ?? raw.priceBreakdown?.packageExtraPrice ?? 0);
-      const msgExtra = Number(raw.priceBreakdown?.customMessageExtraPrice ?? 0);
+      const { packageExtra: pkgExtra, messageExtra: msgExtra } = getExtraPrices(raw, fresh);
 
-      const salePrice =
-        fresh?.salePrice !== undefined && fresh?.salePrice !== null
-          ? Number(fresh.salePrice)
-          : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
+      const salePrice = fresh
+        ? Number(fresh.salePrice ?? 0) || undefined
+        : raw.priceBreakdown?.salePrice !== undefined && raw.priceBreakdown?.salePrice !== null
             ? Number(raw.priceBreakdown.salePrice)
             : undefined;
 
-      const discountPercent =
-        fresh?.discount !== undefined && fresh?.discount !== null
-          ? Number(fresh.discount)
-          : raw.priceBreakdown?.discountPercent !== undefined &&
+      const discountPercent = fresh
+        ? Number(fresh.discount ?? 0) || undefined
+        : raw.priceBreakdown?.discountPercent !== undefined &&
               raw.priceBreakdown?.discountPercent !== null
             ? Number(raw.priceBreakdown.discountPercent)
             : undefined;
@@ -214,11 +211,10 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
           0
       );
 
+      // The backend charges effectivePrice, so show exactly that whenever it is known
       const discountedBasePrice =
-        (salePrice && salePrice > 0) || (discountPercent && discountPercent > 0)
-          ? computeDiscountedBasePrice(sellingPrice, salePrice, discountPercent)
-          : fresh && Number(fresh.effectivePrice) > 0
-            ? Number(fresh.effectivePrice)
+        fresh && Number(fresh.effectivePrice) > 0
+          ? Number(fresh.effectivePrice)
             : computeDiscountedBasePrice(
                 sellingPrice,
                 salePrice,
@@ -479,7 +475,7 @@ export const OrderCheckout: React.FC<OrderCheckoutProps> = ({
       }
       router.push(`/checkout/payment?orderId=${orderRes.orderId}`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to create order";
+      const msg = getOrderErrorMessage(err);
       toast.error(msg);
     } finally {
       setIsSubmitting(false);

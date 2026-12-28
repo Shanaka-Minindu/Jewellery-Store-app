@@ -54,20 +54,18 @@ export const ProductSearch: React.FC<ProductSearchProps> = ({ onSelectProduct })
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchedProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openButtonRef = useRef<HTMLButtonElement>(null);
 
-  const isExpanded = isHovered || isFocused || query.trim().length > 0;
-  const showDropdown = (isFocused || isHovered) && query.trim().length > 0;
+  const showDropdown = isExpanded && query.trim().length > 0;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsFocused(false);
-        setIsHovered(false);
+        setIsExpanded(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -126,15 +124,19 @@ export const ProductSearch: React.FC<ProductSearchProps> = ({ onSelectProduct })
 
   const sortedResults = useMemo(() => results.slice(0, 8), [results]);
 
-  const handleClear = () => {
-    setQuery("");
-    setResults([]);
+  const handleOpen = () => {
+    setIsExpanded(true);
     inputRef.current?.focus();
   };
 
+  const handleClose = () => {
+    setQuery("");
+    setIsExpanded(false);
+    openButtonRef.current?.focus();
+  };
+
   const handleResultClick = () => {
-    setIsFocused(false);
-    setIsHovered(false);
+    setIsExpanded(false);
     setQuery("");
     onSelectProduct?.();
   };
@@ -142,29 +144,34 @@ export const ProductSearch: React.FC<ProductSearchProps> = ({ onSelectProduct })
   return (
     <div
       ref={containerRef}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        if (!isFocused && !query.trim()) {
-          setIsHovered(false);
+      onBlur={(e) => {
+        // relatedTarget is null when the click lands on something that cannot take focus
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+          setIsExpanded(false);
         }
       }}
-      className="relative flex items-center"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && isExpanded) handleClose();
+      }}
+      // Below lg the open search covers the whole bar, so it is positioned against the bar
+      className="flex items-center min-w-10 h-10 lg:relative"
     >
       <div
-        className={`flex items-center rounded-full border transition-all duration-300 ease-out bg-gray-50/90 ${
+        className={`flex items-center rounded-full border ${
           isExpanded
-            ? "w-56 sm:w-80 px-3.5 py-2 border-gray-900 bg-white shadow-xs"
-            : "w-10 h-10 justify-center border-gray-200 hover:border-gray-400"
+            ? "max-lg:absolute max-lg:inset-x-4 max-lg:z-10 h-11 lg:h-10 lg:w-64 xl:w-80 pl-3.5 pr-1 border-gray-900 bg-white shadow-xs"
+            : "w-10 h-10 justify-center border-gray-200 hover:border-gray-400 hover:bg-gray-50 transition-colors"
         }`}
       >
         <button
+          ref={openButtonRef}
           type="button"
-          onClick={() => {
-            setIsFocused(true);
-            window.setTimeout(() => inputRef.current?.focus(), 0);
-          }}
+          onClick={handleOpen}
           aria-label="Search products"
-          className="text-gray-800 hover:text-black flex items-center justify-center shrink-0 cursor-pointer"
+          aria-expanded={isExpanded}
+          className={`text-gray-800 hover:text-black flex items-center justify-center shrink-0 cursor-pointer ${
+            isExpanded ? "" : "w-full h-full rounded-full"
+          }`}
         >
           <Search className="w-4 h-4 stroke-[2]" />
         </button>
@@ -173,23 +180,23 @@ export const ProductSearch: React.FC<ProductSearchProps> = ({ onSelectProduct })
           ref={inputRef}
           type="text"
           value={query}
-          onFocus={() => setIsFocused(true)}
+          tabIndex={isExpanded ? 0 : -1}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by product title..."
+          placeholder="Search products"
           aria-label="Search products by title"
-          className={`bg-transparent text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 outline-none transition-all duration-300 ${
-            isExpanded ? "w-full ml-2.5 opacity-100" : "w-0 ml-0 opacity-0 pointer-events-none"
+          className={`bg-transparent text-base lg:text-sm text-gray-900 placeholder:text-gray-500 outline-none ${
+            isExpanded ? "w-full min-w-0 ml-2.5" : "w-0 opacity-0 pointer-events-none"
           }`}
         />
 
-        {isExpanded && query && (
+        {isExpanded && (
           <button
             type="button"
-            onClick={handleClear}
-            aria-label="Clear search"
-            className="text-gray-400 hover:text-gray-800 ml-1 shrink-0 cursor-pointer"
+            onClick={handleClose}
+            aria-label="Close search"
+            className="w-9 h-9 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-900 hover:bg-gray-100 shrink-0 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -197,8 +204,7 @@ export const ProductSearch: React.FC<ProductSearchProps> = ({ onSelectProduct })
       {/* Dropdown Matching Reference Design */}
       {showDropdown && (
         <div
-          onMouseEnter={() => setIsHovered(true)}
-          className="absolute right-0 top-full mt-2.5 w-[21rem] sm:w-[26rem] max-h-[26rem] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-2xl p-3 z-50"
+          className="absolute inset-x-4 top-full mt-2.5 lg:left-auto lg:right-0 lg:w-[26rem] max-h-[26rem] overflow-y-auto rounded-2xl bg-white border border-gray-200 shadow-2xl p-3 z-50"
         >
           {isLoading ? (
             <div className="py-8 flex items-center justify-center gap-2 text-xs text-gray-500">

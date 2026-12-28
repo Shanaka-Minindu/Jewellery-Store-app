@@ -1,12 +1,17 @@
 package com.shanaka.Jewellery_store.controller;
 
+import com.shanaka.Jewellery_store.dto.BasicResDto;
+import com.shanaka.Jewellery_store.dto.ForgotPasswordReqDto;
 import com.shanaka.Jewellery_store.dto.RefreshRequestDto;
+import com.shanaka.Jewellery_store.dto.ResetPasswordReqDto;
 import com.shanaka.Jewellery_store.dto.UserReqDto;
 import com.shanaka.Jewellery_store.model.Role;
 import com.shanaka.Jewellery_store.model.User;
 import com.shanaka.Jewellery_store.model.UserPrincipal;
 import com.shanaka.Jewellery_store.model.UserResponseDto;
 import com.shanaka.Jewellery_store.service.JwtService;
+import com.shanaka.Jewellery_store.service.PasswordResetMailService;
+import com.shanaka.Jewellery_store.service.PasswordResetService;
 import com.shanaka.Jewellery_store.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @RestController
@@ -27,6 +33,12 @@ public class UserController {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private PasswordResetService passwordResetService;
+
+    @Autowired
+    private PasswordResetMailService passwordResetMailService;
 
     @Autowired
     private JwtService jwtService;
@@ -98,7 +110,10 @@ public class UserController {
     public ResponseEntity<UserResponseDto> refreshToken(@RequestBody RefreshRequestDto requestDto) {
         String refreshToken = requestDto.getRefreshToken();
 
-        if (refreshToken != null && jwtService.isRefreshToken(refreshToken)) {
+        if (refreshToken != null && jwtService.isRefreshToken(refreshToken)
+                && userService.isRefreshTokenStillValid(
+                        jwtService.extractEmail(refreshToken),
+                        jwtService.extractIssuedAt(refreshToken).toInstant())) {
             String userName = jwtService.extractEmail(refreshToken);
             Integer userId = jwtService.extractUserId(refreshToken);
             String roleStr = jwtService.extractUserRole(refreshToken);
@@ -118,6 +133,39 @@ public class UserController {
         }
 
         return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<BasicResDto> forgotPassword(@RequestBody ForgotPasswordReqDto request) {
+        if (request.getEmail() == null || request.getEmail().isBlank()) {
+            return message(HttpStatus.BAD_REQUEST, "Email is required");
+        }
+
+        passwordResetService.createResetRequest(request.getEmail())
+                .ifPresent(passwordResetMailService::sendResetLink);
+
+        // Same answer whether or not the account exists, so this cannot be used to look up customers
+        return message(HttpStatus.OK, "If an account exists for that email, we've sent a reset link.");
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<BasicResDto> resetPassword(@RequestBody ResetPasswordReqDto request) {
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.length() < 6) {
+            return message(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
+        }
+        // BCrypt only supports 72 bytes
+        if (newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return message(HttpStatus.BAD_REQUEST, "Password is too long");
+        }
+        if (request.getToken() == null || !passwordResetService.resetPassword(request.getToken(), newPassword)) {
+            return message(HttpStatus.BAD_REQUEST, "This reset link is invalid or has expired. Please request a new one.");
+        }
+        return message(HttpStatus.OK, "Your password has been changed. Please sign in.");
+    }
+
+    private static ResponseEntity<BasicResDto> message(HttpStatus status, String text) {
+        return ResponseEntity.status(status).body(BasicResDto.builder().message(text).build());
     }
 
     @PostMapping("/auth/google")

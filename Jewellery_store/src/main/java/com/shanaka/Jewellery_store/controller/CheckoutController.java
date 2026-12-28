@@ -1,5 +1,7 @@
 package com.shanaka.Jewellery_store.controller;
 
+import jakarta.persistence.EntityNotFoundException;
+import java.util.Map;
 import com.shanaka.Jewellery_store.dto.*;
 import com.shanaka.Jewellery_store.service.CheckoutService;
 import com.shanaka.Jewellery_store.service.S3Service;
@@ -57,5 +59,11 @@ public class CheckoutController {
                 .build();
 
         return ResponseEntity.ok(response);
+    }
+
+    // Reasons an order can't be placed, worded for the customer
+    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class, EntityNotFoundException.class})
+    public ResponseEntity<Map<String, String>> handleRejectedCheckout(RuntimeException e) {
+        return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
     }
 }

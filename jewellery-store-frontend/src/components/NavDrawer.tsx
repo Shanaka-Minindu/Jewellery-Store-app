@@ -1,328 +1,197 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Plus, Minus, User } from 'lucide-react';
-import { useNavSateStore } from '@/store/navStore';
-import { categoryService } from '@/services/categoryService';
-import { CategoryResDto } from '@/types/category';
+import { usePathname } from 'next/navigation';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import { LayoutDashboard, Minus, Plus, User, X } from 'lucide-react';
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { getSectionCategories, STORE_SECTIONS, StoreSection } from '@/lib/storeSections';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useNavStore } from '@/store/navStore';
 
-export const NavDrawer: React.FC = () => {
-  const {
-    isUpdateOpen: isNavOpen,
-    closeNavModal,
-    isMenOpen,
-    isWomenOpen,
-    openMen,
-    openWomen,
-    clearGender,
-  } = useNavSateStore();
+const rowClassName =
+  'flex w-full min-h-14 items-center justify-between text-left text-sm tracking-[0.22em] uppercase text-gray-900 hover:text-gray-600 transition-colors cursor-pointer';
+const subLinkClassName =
+  'flex min-h-11 items-center text-[15px] text-gray-800 hover:text-black hover:underline underline-offset-4';
 
-  const [categories, setCategories] = useState<CategoryResDto[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const closeTimerRef = useRef<number | null>(null);
-  const openedAtRef = useRef<number>(0);
-
-  const safeCategories = Array.isArray(categories) ? categories : [];
-
-  useEffect(() => {
-    if (isNavOpen) {
-      openedAtRef.current = Date.now();
-      const loadCategories = async () => {
-        setIsLoading(true);
-        try {
-          const data = await categoryService.fetchCategories();
-          setCategories(Array.isArray(data) ? data : []);
-        } catch (error) {
-          console.error('Failed to load categories', error);
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      loadCategories();
-    }
-  }, [isNavOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) {
-        window.clearTimeout(closeTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleDrawerMouseEnter = () => {
-    if (closeTimerRef.current) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  };
-
-  const handleDrawerMouseLeave = () => {
-    if (Date.now() - openedAtRef.current < 250) return;
-
-    if (closeTimerRef.current) {
-      window.clearTimeout(closeTimerRef.current);
-    }
-    closeTimerRef.current = window.setTimeout(() => {
-      clearGender();
-      closeNavModal();
-    }, 200);
-  };
-
-  const menCategories = safeCategories.filter(
-    (cat) => cat.forUnder === 'MALE' || cat.forUnder === 'UNISEX'
-  );
-  const womenCategories = safeCategories.filter(
-    (cat) => cat.forUnder === 'FEMALE' || cat.forUnder === 'UNISEX'
-  );
-
-  const handleToggleMen = () => {
-    if (isMenOpen) {
-      clearGender();
-    } else {
-      openMen();
-    }
-  };
-
-  const handleToggleWomen = () => {
-    if (isWomenOpen) {
-      clearGender();
-    } else {
-      openWomen();
-    }
-  };
+const DrawerSection: React.FC<{ section: StoreSection }> = ({ section }) => {
+  const { categories, categoriesStatus, expandedSections, toggleSection, loadCategories, closeNav } =
+    useNavStore();
+  const isExpanded = expandedSections.includes(section.key);
+  const panelId = `drawer-${section.key}`;
+  const Icon = isExpanded ? Minus : Plus;
 
   return (
-    <AnimatePresence>
-      {isNavOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          {/* Backdrop Overlay */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.5 }}
-            exit={{ opacity: 0 }}
-            onClick={() => {
-              clearGender();
-              closeNavModal();
-            }}
-            className="fixed inset-0 bg-black cursor-pointer"
-          />
+    <li className="border-b border-gray-200">
+      <button
+        type="button"
+        onClick={() => toggleSection(section.key)}
+        aria-expanded={isExpanded}
+        aria-controls={isExpanded ? panelId : undefined}
+        className={rowClassName}
+      >
+        {section.label}
+        <Icon className="w-4 h-4 stroke-[1.5]" />
+      </button>
 
-          {/* Left Sliding Drawer Container */}
+      <AnimatePresence initial={false}>
+        {isExpanded && (
           <motion.div
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'tween', duration: 0.25 }}
-            onMouseEnter={handleDrawerMouseEnter}
-            onMouseLeave={handleDrawerMouseLeave}
-            className="relative w-full max-w-md bg-white h-full shadow-2xl z-10 flex flex-col justify-between overflow-y-auto"
+            id={panelId}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
           >
-            <div>
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200">
-                <span className="text-lg font-normal tracking-widest text-gray-900">
-                  MENU
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearGender();
-                    closeNavModal();
-                  }}
-                  className="text-gray-900 hover:opacity-75 transition-opacity cursor-pointer p-1"
-                  aria-label="Close Menu"
+            <ul className="pb-3 pl-3">
+              <li>
+                <Link
+                  href={section.href}
+                  onClick={closeNav}
+                  className={`${subLinkClassName} font-semibold`}
                 >
-                  <X className="w-6 h-6 stroke-[1.5]" />
-                </button>
-              </div>
-
-              {/* Navigation Links List */}
-              <div className="px-6 py-4 space-y-1 text-sm tracking-wide  text-gray-900">
-                {/* Home */}
-                <div className="border-b border-gray-200 py-4">
+                  Shop all {section.label.toLowerCase()}
+                </Link>
+              </li>
+              {getSectionCategories(categories, section).map((category) => (
+                <li key={category.id}>
                   <Link
-                    href="/"
-                    onClick={() => {
-                      clearGender();
-                      closeNavModal();
-                    }}
-                    className="group/item inline-block relative py-1"
+                    href={`${section.href}?category=${category.id}`}
+                    onClick={closeNav}
+                    className={subLinkClassName}
                   >
-                    <span className="transition-opacity tracking-[0.22em]  group-hover/item:opacity-75">HOME</span>
-                    <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
+                    {category.title}
                   </Link>
-                </div>
-
-                {/* Mens Collapsible Section */}
-                <div className="border-b border-gray-200 py-4">
+                </li>
+              ))}
+              {categoriesStatus === 'loading' && (
+                <li role="status" className="flex min-h-11 items-center">
+                  <span className="sr-only">Loading categories</span>
+                  <span className="h-3 w-32 animate-pulse rounded-full bg-gray-200" />
+                </li>
+              )}
+              {categoriesStatus === 'error' && (
+                <li className="flex min-h-11 items-center gap-2 text-sm text-gray-600">
+                  Couldn&apos;t load categories.
                   <button
                     type="button"
-                    onClick={handleToggleMen}
-                    className="w-full flex items-center tracking-[0.22em] justify-between text-left group/btn cursor-pointer"
+                    onClick={() => void loadCategories()}
+                    className="min-h-11 text-gray-900 underline underline-offset-4 cursor-pointer"
                   >
-                    <span
-                      className={`transition-all  duration-200 ${
-                        isMenOpen
-                          ? 'text-xs text-gray-400 font-normal '
-                          : 'text-sm text-gray-900  '
-                      }`}
-                    >
-                      MENS
-                    </span>
-                    {isMenOpen ? (
-                      <Minus className="w-4 h-4 stroke-[1.5] text-gray-400" />
-                    ) : (
-                      <Plus className="w-4 h-4 stroke-[1.5] text-gray-900" />
-                    )}
+                    Try again
                   </button>
-
-                  <AnimatePresence>
-                    {isMenOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden flex flex-col space-y-3 pt-4 pl-2"
-                      >
-                        {isLoading ? (
-                          <p className="text-xs text-gray-400 py-1">Loading categories...</p>
-                        ) : (
-                          menCategories.map((cat) => (
-                            <Link
-                              key={cat.id}
-                              href={`/store/MEN?category=${cat.id}`}
-                              onClick={() => {
-                                clearGender();
-                                closeNavModal();
-                              }}
-                              className="group/subitem inline-block w-fit relative text-[15px] font-stretch-normal text-gray-950 py-1 transition-colors"
-                            >
-                              <span className="transition-opacity  group-hover/subitem:opacity-70">
-                                {cat.title}
-                              </span>
-                              <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/subitem:w-full" />
-                            </Link>
-                          ))
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Womens Collapsible Section */}
-                <div className="border-b border-gray-200 py-4">
-                  <button
-                    type="button"
-                    onClick={handleToggleWomen}
-                    className="w-full flex items-center justify-between text-left group/btn cursor-pointer"
-                  >
-                    <span
-                      className={`transition-all tracking-[0.22em] duration-200 ${
-                        isWomenOpen
-                          ? 'text-xs text-gray-400 font-normal '
-                          : 'text-sm text-gray-900  '
-                      }`}
-                    >
-                      WOMENS
-                    </span>
-                    {isWomenOpen ? (
-                      <Minus className="w-4 h-4 stroke-[1.5] text-gray-400" />
-                    ) : (
-                      <Plus className="w-4 h-4 stroke-[1.5] text-gray-900" />
-                    )}
-                  </button>
-
-                  <AnimatePresence>
-                    {isWomenOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden flex flex-col space-y-3 pt-4 pl-2"
-                      >
-                        {isLoading ? (
-                          <p className="text-xs text-gray-400 py-1">Loading categories...</p>
-                        ) : (
-                          womenCategories.map((cat) => (
-                            <Link
-                              key={cat.id}
-                              href={`/store/WOMEN?category=${cat.id}`}
-                              onClick={() => {
-                                clearGender();
-                                closeNavModal();
-                              }}
-                              className="group/subitem inline-block w-fit relative text-[15px] font-medium text-gray-950 py-1 transition-colors"
-                            >
-                              <span className="transition-opacity group-hover/subitem:opacity-70">
-                                {cat.title}
-                              </span>
-                              <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/subitem:w-full" />
-                            </Link>
-                          ))
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {/* Latest Drop */}
-                <div className="border-b border-gray-200 py-4">
-                  <Link
-                    href="/store/latest"
-                    onClick={() => {
-                      clearGender();
-                      closeNavModal();
-                    }}
-                    className="group/item inline-block relative py-1"
-                  >
-                    <span className="transition-opacity tracking-[0.22em] group-hover/item:opacity-75">LATEST DROP</span>
-                    <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
-                  </Link>
-                </div>
-
-                {/* Flash Sale */}
-                <div className="py-4">
-                  <Link
-                    href="/store/sale"
-                    onClick={() => {
-                      clearGender();
-                      closeNavModal();
-                    }}
-                    className="group/item inline-block relative py-1"
-                  >
-                    <span className="transition-opacity tracking-[0.22em] group-hover/item:opacity-75">FLASH SALE</span>
-                    <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/item:w-full" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Footer Action (Log in) */}
-            <div className="px-6 py-6 border-t border-gray-200">
-              <Link
-                href="/account/login"
-                onClick={() => {
-                  clearGender();
-                  closeNavModal();
-                }}
-                className="group/login inline-flex items-center gap-3 text-sm tracking-wide text-gray-900 relative"
-              >
-                <User className="w-5 h-5 stroke-[1.5]" />
-                <span className="relative">
-                  Log in
-                  <span className="absolute bottom-0 left-0 w-0 h-[1.5px] bg-black transition-all duration-300 group-hover/login:w-full" />
-                </span>
-              </Link>
-            </div>
+                </li>
+              )}
+            </ul>
           </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+        )}
+      </AnimatePresence>
+    </li>
+  );
+};
+
+const DrawerAccountLinks: React.FC = () => {
+  const { token, role } = useAuthStore();
+  const closeNav = useNavStore((state) => state.closeNav);
+  const linkClassName =
+    'inline-flex min-h-11 items-center gap-3 text-sm tracking-wide text-gray-900 hover:underline underline-offset-4';
+
+  if (!token || !role) {
+    return (
+      <div className="flex items-center justify-between">
+        <Link href="/sign-in" onClick={closeNav} className={linkClassName}>
+          <User className="w-5 h-5 stroke-[1.5]" />
+          Sign in
+        </Link>
+        <Link href="/sign-up" onClick={closeNav} className={linkClassName}>
+          Create account
+        </Link>
+      </div>
+    );
+  }
+
+  const isAdminUser = role === 'ADMIN' || role === 'SUPER_ADMIN';
+  const Icon = isAdminUser ? LayoutDashboard : User;
+  return (
+    <Link href={isAdminUser ? '/admin' : '/account'} onClick={closeNav} className={linkClassName}>
+      <Icon className="w-5 h-5 stroke-[1.5]" />
+      {isAdminUser ? 'Dashboard' : 'My account'}
+    </Link>
+  );
+};
+
+// Only rendered while the drawer is open, so usePathname never runs during prerendering
+const DrawerBody: React.FC = () => {
+  const pathname = usePathname();
+  const closeNav = useNavStore((state) => state.closeNav);
+  const openedOnRef = useRef(pathname);
+
+  // Covers the browser back button, which changes page without a click in the drawer
+  useEffect(() => {
+    if (pathname !== openedOnRef.current) closeNav();
+  }, [pathname, closeNav]);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="flex shrink-0 items-center justify-between border-b border-gray-200 py-3 pl-6 pr-3">
+        <DrawerTitle className="text-base font-normal tracking-[0.22em] uppercase text-gray-900">
+          Menu
+        </DrawerTitle>
+        <DrawerClose
+          aria-label="Close menu"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer"
+        >
+          <X className="w-6 h-6 stroke-[1.5]" />
+        </DrawerClose>
+      </div>
+
+      <nav aria-label="Menu" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-2">
+        <ul>
+          <li className="border-b border-gray-200">
+            <Link href="/" onClick={closeNav} className={rowClassName}>
+              Home
+            </Link>
+          </li>
+          {STORE_SECTIONS.map((section) => (
+            <DrawerSection key={section.key} section={section} />
+          ))}
+          <li className="border-b border-gray-200">
+            <Link href="/store/latest" onClick={closeNav} className={rowClassName}>
+              Latest drop
+            </Link>
+          </li>
+          <li>
+            <Link href="/store/sale" onClick={closeNav} className={rowClassName}>
+              Flash sale
+            </Link>
+          </li>
+        </ul>
+      </nav>
+
+      <div className="shrink-0 border-t border-gray-200 px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <DrawerAccountLinks />
+      </div>
+    </MotionConfig>
+  );
+};
+
+export const NavDrawer: React.FC = () => {
+  const isNavOpen = useNavStore((state) => state.isNavOpen);
+  const closeNav = useNavStore((state) => state.closeNav);
+
+  return (
+    <Drawer
+      swipeDirection="left"
+      open={isNavOpen}
+      onOpenChange={(open) => {
+        if (!open) closeNav();
+      }}
+    >
+      <DrawerContent className="h-dvh bg-white [--drawer-content-width:min(88%,26rem)]! motion-reduce:transition-none">
+        <DrawerBody />
+      </DrawerContent>
+    </Drawer>
   );
 };

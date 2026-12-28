@@ -119,7 +119,20 @@ export interface AllProductResDto {
   allProVariants: AllProVariants[];
 }
 
+export interface ProductPageResDto {
+  products: AllProductResDto[];
+  totalProducts: number;
+  totalPages: number;
+}
+
+export type ProductSort =
+  | 'BEST_SELLING'
+  | 'NEWEST'
+  | 'PRICE_LOW_TO_HIGH'
+  | 'PRICE_HIGH_TO_LOW';
+
 export interface AllProductsReqWithFiltersDto {
+  sort?: ProductSort;
   categoryIds?: number[];
   colorIds?: number[];
   sizes?: string[];
@@ -127,6 +140,8 @@ export interface AllProductsReqWithFiltersDto {
   leastPrice?: number;
   maxPrice?: number;
   saleOrDiscountItem?: boolean;
+  onSale?: boolean;
+  inStock?: boolean; // true: can be bought now, false: sold out, undefined: both
   searchKeyWord?: string;
   productsPerPage?: number;
   pageNumber?: number;

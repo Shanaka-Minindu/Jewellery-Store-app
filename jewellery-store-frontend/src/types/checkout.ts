@@ -13,6 +13,8 @@ export interface RevalidatedCartItemDto {
   salePrice?: number;
   discount?: number;
   effectivePrice: number;
+  customMessagePrice?: number;
+  packagePrices?: Record<string, number>; // package option ID to its extra price
   availableQuantity: number;
   available: boolean;
   hidePrice: boolean;

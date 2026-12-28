@@ -13,7 +13,10 @@ public class AllProductsReqWithFiltersDto {
     private BigDecimal leastPrice;
     private BigDecimal maxPrice;
     private boolean saleOrDiscountItem;
+    private boolean onSale; // Only products with a sale price; a percentage discount alone does not count
     private String SearchKeyWord;
+    private Boolean inStock; // true: can be bought now, false: sold out in every size, null: both
+    private ProductSort sort; // null: in the order products were added
     private Integer productsPerPage;
     private Integer pageNumber;
 }

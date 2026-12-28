@@ -1,6 +1,6 @@
 import apiClient from "@/lib/axios";
 import {
-  AllProductResDto,
+  AllProductResDto, ProductPageResDto,
   AllProductsReqWithFiltersDto,
   DetailedProductView,
   ProductReqDto,
@@ -59,8 +59,8 @@ export const productService = {
     return response.data;
   },
 
-  getAllProducts: async (filters: AllProductsReqWithFiltersDto): Promise<AllProductResDto[]> => {
-    const response = await apiClient.post<AllProductResDto[]>("/products", filters);
+  getAllProducts: async (filters: AllProductsReqWithFiltersDto): Promise<ProductPageResDto> => {
+    const response = await apiClient.post<ProductPageResDto>("/products", filters);
     return response.data;
   },
 

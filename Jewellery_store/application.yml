@@ -14,6 +14,20 @@ spring:
     hibernate:
       ddl-auto: update
 
+  # Any SMTP provider works. Leave MAIL_HOST empty locally to print the reset link in the backend log.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${MAIL_SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
   security:
     oauth2:
       client:
@@ -37,6 +51,17 @@ aws:
     secret-key: ${AWS_SECRET_ACCESS_KEY}
 
 app:
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
+  mail:
+    from: ${MAIL_FROM:}
+  # WhatsApp alert to the shop owner for each new order. Nothing is sent until these are set.
+  whatsapp:
+    api-url: ${WHATSAPP_API_URL:https://graph.facebook.com/v23.0}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    alert-to: ${WHATSAPP_ALERT_TO:}
+    template: ${WHATSAPP_TEMPLATE:new_order_alert}
+    template-language: ${WHATSAPP_TEMPLATE_LANGUAGE:en}
   google:
     client-id: ${GOOGLE_CLIENT_ID}
   cors:

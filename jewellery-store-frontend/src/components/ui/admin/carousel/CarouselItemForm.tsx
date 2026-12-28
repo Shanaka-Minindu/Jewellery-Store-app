@@ -724,7 +724,7 @@ export const CarouselItemForm: React.FC<CarouselItemFormProps> = ({
             <span>Live Full-Screen Preview ({textAlign})</span>
           </div>
 
-          <div className="relative h-72 sm:h-96 w-full rounded-2xl overflow-hidden bg-neutral-900 border border-gray-200 flex items-center px-6 sm:px-14">
+          <div className="@container relative aspect-video w-full rounded-2xl overflow-hidden bg-neutral-900 border border-gray-200 flex items-center px-6 sm:px-14">
             {mediaUrl ? (
               mediaType === "VIDEO" ? (
                 <video

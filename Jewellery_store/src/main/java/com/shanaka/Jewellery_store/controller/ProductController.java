@@ -55,9 +55,9 @@ public class ProductController {
     }
 
     @PostMapping("/products")
-    public ResponseEntity<List<AllProductResDto>> getAllProducts(
+    public ResponseEntity<ProductPageResDto> getAllProducts(
             @RequestBody AllProductsReqWithFiltersDto allProductsReqWithFilters) {
-        return new ResponseEntity<>(productService.getAllProducts(allProductsReqWithFilters, false), HttpStatus.OK);
+        return new ResponseEntity<>(productService.getStoreProducts(allProductsReqWithFilters), HttpStatus.OK);
     }
 
     @GetMapping("/admin/products/{productId}")

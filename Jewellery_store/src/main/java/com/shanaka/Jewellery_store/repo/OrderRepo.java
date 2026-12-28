@@ -4,6 +4,8 @@ import com.shanaka.Jewellery_store.model.Order;
 import com.shanaka.Jewellery_store.model.OrderStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +24,9 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
     List<Order> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<Order> findByPhoneOrderByCreatedAtDesc(String phone);
     long countByOrderStatus(OrderStatus orderStatus);
+
+    @Query("select coalesce(sum(item.quantity), 0) from OrderItem item where item.order.id = :orderId")
+    long countUnits(@Param("orderId") Long orderId);
 
 
 }

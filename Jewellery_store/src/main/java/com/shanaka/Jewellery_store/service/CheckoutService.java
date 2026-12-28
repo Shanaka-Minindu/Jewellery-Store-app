@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 
 @Service
@@ -98,11 +99,6 @@ public class CheckoutService {
                 continue;
             }
 
-            BigDecimal effectivePrice = (sizeVariant.getSalePrice() != null
-                    && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
-                    ? sizeVariant.getSalePrice()
-                    : sizeVariant.getSellingPrice();
-
             List<ProductImage> colorImages = (colorVariant.getImages() != null)
                     ? colorVariant.getImages()
                     : List.of();
@@ -129,7 +125,11 @@ public class CheckoutService {
                     .imageUrl(primaryImgUrl)
                     .sellingPrice(sizeVariant.getSellingPrice())
                     .salePrice(sizeVariant.getSalePrice())
-                    .effectivePrice(effectivePrice)
+                    .discount(sizeVariant.getDiscount())
+                    .effectivePrice(sizeVariant.getEffectivePrice())
+                    .customMessagePrice(zeroIfNull(product.getCustomMessagePrice()))
+                    .packagePrices(packageOptions(product).collect(Collectors.toMap(
+                            PackageOption::getId, option -> zeroIfNull(option.getPrice()), (first, same) -> first)))
                     .availableQuantity(stock)
                     .available(stock > 0)
                     .hidePrice(product.isHidePrice())
@@ -227,18 +227,12 @@ public class CheckoutService {
             sizeVariant.setQuantity(availableQty - qty);
             productSizeVariantRepo.save(sizeVariant);
 
-            BigDecimal baseUnitPrice = (sizeVariant.getSalePrice() != null
-                    && sizeVariant.getSalePrice().compareTo(BigDecimal.ZERO) > 0)
-                    ? sizeVariant.getSalePrice()
-                    : sizeVariant.getSellingPrice();
+            BigDecimal baseUnitPrice = sizeVariant.getEffectivePrice();
 
-            BigDecimal pkgExtra = itemReq.getPackageExtraPrice() != null && itemReq.getPackageExtraPrice().compareTo(BigDecimal.ZERO) > 0
-                    ? itemReq.getPackageExtraPrice()
-                    : BigDecimal.ZERO;
-
-            BigDecimal msgExtra = itemReq.getCustomMessageExtraPrice() != null && itemReq.getCustomMessageExtraPrice().compareTo(BigDecimal.ZERO) > 0
-                    ? itemReq.getCustomMessageExtraPrice()
-                    : BigDecimal.ZERO;
+            // Extras are priced from the database; prices and names sent by the browser are ignored
+            PackageOption packageOption = resolvePackageOption(product, itemReq.getPackageOptionId());
+            BigDecimal pkgExtra = packageOption != null ? zeroIfNull(packageOption.getPrice()) : BigDecimal.ZERO;
+            BigDecimal msgExtra = resolvePersonalizationPrice(product, itemReq, resolvedImageUrls);
 
             BigDecimal unitPrice = baseUnitPrice.add(pkgExtra).add(msgExtra);
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
@@ -264,10 +258,10 @@ public class CheckoutService {
                     .variantSize(blankToNull(resolvedSize))
                     .quantity(qty)
                     .unitPrice(unitPrice)
-                    .packageOptionId(itemReq.getPackageOptionId())
-                    .packageCategoryTitle(blankToNull(itemReq.getPackageCategoryTitle()))
-                    .packageName(blankToNull(itemReq.getPackageName()))
-                    .packageImage(blankToNull(itemReq.getPackageImage()))
+                    .packageOptionId(packageOption != null ? packageOption.getId() : null)
+                    .packageCategoryTitle(packageOption != null ? packageOption.getPackageCategory().getTitle() : null)
+                    .packageName(packageOption != null ? packageOption.getName() : "Default")
+                    .packageImage(packageOption != null ? packageOption.getImageUrl() : null)
                     .packageExtraPrice(pkgExtra)
                     .frontMessage(blankToNull(itemReq.getFrontMessage()))
                     .backMessage(blankToNull(itemReq.getBackMessage()))
@@ -318,6 +312,43 @@ public class CheckoutService {
                 .totalAmount(savedOrder.getTotalAmount())
                 .message("Order created with PENDING status")
                 .build();
+    }
+
+    private static Stream<PackageOption> packageOptions(Product product) {
+        return product.getPackageCategories().stream().flatMap(category -> category.getOptions().stream());
+    }
+
+    private static PackageOption resolvePackageOption(Product product, Long packageOptionId) {
+        if (packageOptionId == null) {
+            return null;
+        }
+        return packageOptions(product)
+                .filter(option -> packageOptionId.equals(option.getId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("The packaging you chose for " + product.getTitle()
+                        + " is no longer available. Please remove the item and add it again."));
+    }
+
+    // One fee covers any mix of front message, back message and images; additional notes are free
+    private BigDecimal resolvePersonalizationPrice(
+            Product product, CheckoutOrderItemReqDto itemReq, List<String> imageUrls) {
+        boolean hasFront = blankToNull(itemReq.getFrontMessage()) != null;
+        boolean hasBack = blankToNull(itemReq.getBackMessage()) != null;
+        boolean hasNotes = blankToNull(itemReq.getAdditionalNotes()) != null;
+        boolean hasImages = !imageUrls.isEmpty();
+
+        if ((hasFront && !product.isAllowFrontMessage())
+                || (hasBack && !product.isAllowBackMessage())
+                || (hasNotes && !product.isAllowAdditionalNotes())
+                || (hasImages && !product.isAllowImageUpload())) {
+            throw new IllegalArgumentException("The personalization you chose for " + product.getTitle()
+                    + " is no longer available. Please remove the item and add it again.");
+        }
+        return hasFront || hasBack || hasImages ? zeroIfNull(product.getCustomMessagePrice()) : BigDecimal.ZERO;
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 
     private List<String> resolveUploadedImageUrls(CheckoutOrderItemReqDto itemReq) {

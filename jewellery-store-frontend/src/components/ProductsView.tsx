@@ -1,21 +1,58 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { CategoryResDto } from '@/types/category';
-import { AllProductResDto, AllProductsReqWithFiltersDto, MasterColor } from '@/types/product';
+import { AllProductResDto, AllProductsReqWithFiltersDto, ProductSort, MasterColor } from '@/types/product';
 import { productService } from '@/services/productService';
 import { categoryService } from '@/services/categoryService';
 import { colorService } from '@/services/colorService';
 import { ProductCard } from '@/components/ProductCard';
 
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Pagination } from './ui/Pagination';
 
 interface ProductsViewProps {
   forUnder: string;
   initialCategoryId?: number;
 }
+
+const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
+  { value: 'BEST_SELLING', label: 'Best selling' },
+  { value: 'NEWEST', label: 'Newest' },
+  { value: 'PRICE_LOW_TO_HIGH', label: 'Price: low to high' },
+  { value: 'PRICE_HIGH_TO_LOW', label: 'Price: high to low' },
+];
+
+// Store pages that pick products by a filter, across every category
+const COLLECTIONS: Record<
+  string,
+  {
+    title: string;
+    emptyMessage: string;
+    filters: AllProductsReqWithFiltersDto;
+    defaultSort?: ProductSort;
+  }
+> = {
+  latest: {
+    title: 'Latest drop',
+    emptyMessage: 'No new arrivals right now. Please check back soon.',
+    filters: { newArrival: true },
+    defaultSort: 'NEWEST',
+  },
+  sale: {
+    title: 'Flash sale',
+    emptyMessage: 'No sale items right now. Please check back soon.',
+    filters: { onSale: true },
+  },
+};
 
 export const ProductsView: React.FC<ProductsViewProps> = ({
   forUnder,
@@ -38,9 +75,21 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
   const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
   
   const [products, setProducts] = useState<AllProductResDto[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isMetaDataLoaded, setIsMetaDataLoaded] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const productsPerPage = 8;
+  const gridRef = useRef<HTMLDivElement>(null);
+  const collection = COLLECTIONS[forUnder.toLowerCase()];
+  const [chosenSort, setChosenSort] = useState<ProductSort | undefined>(undefined);
+  const sort = chosenSort ?? collection?.defaultSort ?? 'BEST_SELLING';
+  // Ticking both boxes, or neither, means no stock filter
+  const inStock = inStockOnly === outOfStockOnly ? undefined : inStockOnly;
+  const hasActiveFilters =
+    inStock !== undefined ||
+    selectedColorIds.length > 0 || minPrice !== undefined || maxPrice !== undefined;
 
   const categoryParam = searchParams.get('category');
 
@@ -69,6 +118,8 @@ console.log(pathname);
         setMasterColors(colors);
       } catch (error) {
         console.error('Failed to load metadata', error);
+      } finally {
+        setIsMetaDataLoaded(true);
       }
     };
     loadMetaData();
@@ -91,12 +142,24 @@ console.log(initialCategoryId)
 
   // Fetch products whenever filters or page changes
   useEffect(() => {
+    // Without the categories the request would return products for every gender
+    if (!isMetaDataLoaded) return;
+
+    let isStale = false;
     const fetchProductsData = async () => {
       setIsLoading(true);
       try {
         const filters: AllProductsReqWithFiltersDto = {
-          categoryIds: selectedCategoryId ? [selectedCategoryId] : filteredCategories.map(c => c.id),
+          ...(collection
+            ? collection.filters
+            : {
+                categoryIds: selectedCategoryId
+                  ? [selectedCategoryId]
+                  : filteredCategories.map((c) => c.id),
+              }),
           colorIds: selectedColorIds.length > 0 ? selectedColorIds : undefined,
+          inStock,
+          sort,
           leastPrice: minPrice,
           maxPrice: maxPrice,
           productsPerPage: productsPerPage,
@@ -104,21 +167,33 @@ console.log(initialCategoryId)
         };
 
         const data = await productService.getAllProducts(filters);
-        setProducts(data);
+        if (!isStale) {
+          setProducts(data.products);
+          setTotalProducts(data.totalProducts);
+          setTotalPages(data.totalPages);
+        }
       } catch (error) {
         console.error('Failed to fetch filtered products', error);
       } finally {
-        setIsLoading(false);
+        if (!isStale) setIsLoading(false);
       }
     };
 
     fetchProductsData();
-  }, [selectedCategoryId,initialCategoryId, selectedColorIds, minPrice, maxPrice, currentPage, forUnder, categories]);
+    return () => {
+      isStale = true;
+    };
+  }, [isMetaDataLoaded, selectedCategoryId,initialCategoryId, selectedColorIds, inStock, sort, minPrice, maxPrice, currentPage, forUnder, categories]);
 
   const handleCategoryClick = (catId: number) => {
     setSelectedCategoryId(catId);
     setCurrentPage(0);
     router.push(`/store/${forUnder.toLowerCase()}?category=${catId}`, { scroll: false });
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    gridRef.current?.scrollIntoView({ block: 'start' });
   };
 
   const handleColorToggle = (colorId: number) => {
@@ -130,9 +205,14 @@ console.log(initialCategoryId)
 
   return (
     <div className=" mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Category Filter Pills */}
+      {/* Collection title, or category filter pills */}
       <div className="flex items-center justify-center flex-wrap gap-3 pb-6 border-b border-gray-200">
-        {filteredCategories.map((cat) => {
+        {collection && (
+          <h1 className="text-xl sm:text-2xl font-normal tracking-[0.2em] text-gray-900 uppercase">
+            {collection.title}
+          </h1>
+        )}
+        {!collection && filteredCategories.map((cat) => {
           const isSelected = selectedCategoryId === cat.id;
           return (
             <button
@@ -160,7 +240,10 @@ console.log(initialCategoryId)
                 <input
                   type="checkbox"
                   checked={inStockOnly}
-                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  onChange={(e) => {
+                    setInStockOnly(e.target.checked);
+                    setCurrentPage(0);
+                  }}
                   className="w-4 h-4 rounded border-gray-300 accent-black cursor-pointer"
                 />
                 In stock
@@ -169,7 +252,10 @@ console.log(initialCategoryId)
                 <input
                   type="checkbox"
                   checked={outOfStockOnly}
-                  onChange={(e) => setOutOfStockOnly(e.target.checked)}
+                  onChange={(e) => {
+                    setOutOfStockOnly(e.target.checked);
+                    setCurrentPage(0);
+                  }}
                   className="w-4 h-4 rounded border-gray-300 accent-black cursor-pointer"
                 />
                 Out of stock
@@ -185,7 +271,10 @@ console.log(initialCategoryId)
                 <input
                   type="number"
                   value={minPrice || ''}
-                  onChange={(e) => setMinPrice(e.target.value ? Number(e.target.value) : undefined)}
+                  onChange={(e) => {
+                    setMinPrice(e.target.value ? Number(e.target.value) : undefined);
+                    setCurrentPage(0);
+                  }}
                   placeholder="0"
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl outline-none"
                 />
@@ -196,7 +285,10 @@ console.log(initialCategoryId)
                 <input
                   type="number"
                   value={maxPrice || ''}
-                  onChange={(e) => setMaxPrice(e.target.value ? Number(e.target.value) : undefined)}
+                  onChange={(e) => {
+                    setMaxPrice(e.target.value ? Number(e.target.value) : undefined);
+                    setCurrentPage(0);
+                  }}
                   placeholder="10000"
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-xl outline-none"
                 />
@@ -230,13 +322,41 @@ console.log(initialCategoryId)
         </div>
 
         {/* Product Grid */}
-        <div className="lg:col-span-3 space-y-6">
+        <div ref={gridRef} className="lg:col-span-3 space-y-6 scroll-mt-24">
           <div className="flex justify-between items-center text-sm text-gray-600 pb-4 border-b border-gray-100">
-            <span>{products.length} products</span>
-            <div className="flex items-center gap-2 cursor-pointer hover:text-black">
-              <span className="text-xs font-medium uppercase tracking-wider text-gray-500">Sort by:</span>
-              <span className="font-semibold text-gray-900">Best selling</span>
-              <ChevronDown className="w-4 h-4" />
+            <span>
+              {totalProducts} {totalProducts === 1 ? 'product' : 'products'}
+            </span>
+            <div className="flex items-center gap-1">
+              <span
+                id="sort-label"
+                className="hidden sm:inline text-xs font-medium uppercase tracking-wider text-gray-500"
+              >
+                Sort by:
+              </span>
+              <Select
+                items={SORT_OPTIONS}
+                value={sort}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setChosenSort(value);
+                  setCurrentPage(0);
+                }}
+              >
+                <SelectTrigger
+                  aria-labelledby="sort-label"
+                  className="border-transparent font-semibold text-gray-900 cursor-pointer hover:bg-gray-50"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end" alignItemWithTrigger={false} className="min-w-48">
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="py-2 cursor-pointer">
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -248,7 +368,9 @@ console.log(initialCategoryId)
             </div>
           ) : products.length === 0 ? (
             <div className="py-20 text-center text-gray-400 bg-gray-50 rounded-3xl border border-dashed border-gray-200">
-              No products found matching your filters.
+              {collection && !hasActiveFilters
+                ? collection.emptyMessage
+                : 'No products found matching your filters.'}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
@@ -265,8 +387,8 @@ console.log(initialCategoryId)
 
           <Pagination
             currentPage={currentPage}
-            totalPages={Math.ceil(products.length / productsPerPage) || 1}
-            onPageChange={(page) => setCurrentPage(page)}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
           />
         </div>
       </div>

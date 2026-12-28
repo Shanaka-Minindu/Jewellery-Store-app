@@ -1,5 +1,6 @@
 package com.shanaka.Jewellery_store.model;
 
+import com.shanaka.Jewellery_store.service.NewOrderListener;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@EntityListeners(NewOrderListener.class)
 @Table(name = "orders")
 @Getter
 @Setter
@@ -71,6 +73,10 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 30)
     private OrderStatus orderStatus;
+
+    // The status currently in the database, so NewOrderListener can tell when it changes
+    @Transient
+    private OrderStatus savedStatus;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 30)
