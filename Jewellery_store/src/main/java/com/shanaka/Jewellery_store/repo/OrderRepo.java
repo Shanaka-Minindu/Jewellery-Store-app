@@ -28,5 +28,10 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
     @Query("select coalesce(sum(item.quantity), 0) from OrderItem item where item.order.id = :orderId")
     long countUnits(@Param("orderId") Long orderId);
 
+    boolean existsByOtherBillAddressId(Long otherBillAddressId);
+
+    @Query("select count(item) from OrderItem item where item.uploadedImageUrl = :url or :url member of item.uploadedImageUrls")
+    long countItemsWithUploadedImage(@Param("url") String url);
+
 
 }

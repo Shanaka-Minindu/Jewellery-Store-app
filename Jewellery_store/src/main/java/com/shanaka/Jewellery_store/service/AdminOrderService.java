@@ -5,21 +5,31 @@ import com.shanaka.Jewellery_store.dto.AdminOrderItemDto;
 import com.shanaka.Jewellery_store.dto.MarkOrderDeliveredReqDto;
 import com.shanaka.Jewellery_store.model.*;
 import com.shanaka.Jewellery_store.repo.OrderRepo;
+import com.shanaka.Jewellery_store.repo.OtherBillAddressRepo;
 import com.shanaka.Jewellery_store.repo.ProductSizeVariantRepo;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class AdminOrderService {
 
+    private static final int DAYS_BEFORE_DELETE = 30;
+    private static final String CUSTOMER_UPLOADS = "order-customizations/";
+
     private final OrderRepo orderRepo;
     private final ProductSizeVariantRepo productSizeVariantRepo;
+    private final OtherBillAddressRepo otherBillAddressRepo;
+    private final S3Service s3Service;
 
     @Transactional(readOnly = true)
     public List<AdminOrderDto> getNewOrders() {
@@ -37,6 +47,58 @@ public class AdminOrderService {
         order.setOrderStatus(OrderStatus.PACKED);
         Order saved = orderRepo.save(order);
         return toAdminOrderDto(saved);
+    }
+
+    @Transactional
+    public void deleteCancelledOrder(Long orderId) {
+        Order order = orderRepo.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Order #" + orderId + " was not found."));
+
+        LocalDateTime deletableAt = deletableAt(order);
+        if (deletableAt == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only cancelled orders can be deleted.");
+        }
+        if (LocalDateTime.now().isBefore(deletableAt)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order #" + orderId
+                    + " can be deleted " + DAYS_BEFORE_DELETE + " days after it was cancelled.");
+        }
+
+        Set<String> uploads = new HashSet<>();
+        for (OrderItem item : order.getOrderItems()) {
+            uploads.addAll(item.getUploadedImageUrls());
+            if (item.getUploadedImageUrl() != null) {
+                uploads.add(item.getUploadedImageUrl());
+            }
+        }
+        OtherBillAddress billAddress = order.getOtherBillAddress();
+
+        orderRepo.delete(order);
+        orderRepo.flush();
+
+        if (billAddress != null && !orderRepo.existsByOtherBillAddressId(billAddress.getId())) {
+            otherBillAddressRepo.delete(billAddress);
+        }
+        for (String url : uploads) {
+            // These addresses came from the customer's browser, so only ever touch the customer uploads folder
+            String key = s3Service.keyInBucket(url);
+            if (key != null && key.startsWith(CUSTOMER_UPLOADS) && orderRepo.countItemsWithUploadedImage(url) == 0) {
+                s3Service.deleteFileAfterCommit(url);
+            }
+        }
+    }
+
+    // Older cancelled orders have no cancellation time; cancelling was the last change made to them
+    private static LocalDateTime cancelledAt(Order order) {
+        if (order.getOrderStatus() != OrderStatus.CANCELLED) {
+            return null;
+        }
+        return order.getCancelledAt() != null ? order.getCancelledAt() : order.getUpdatedAt();
+    }
+
+    private static LocalDateTime deletableAt(Order order) {
+        LocalDateTime cancelledAt = cancelledAt(order);
+        return cancelledAt == null ? null : cancelledAt.plusDays(DAYS_BEFORE_DELETE);
     }
 
     private AdminOrderDto toAdminOrderDto(Order order) {
@@ -71,6 +133,8 @@ public class AdminOrderService {
                 .paymentType(order.getPaymentType())
                 .createdAt(order.getCreatedAt())
                 .updatedAt(order.getUpdatedAt())
+                .cancelledAt(cancelledAt(order))
+                .deletableAt(deletableAt(order))
                 .items(itemDtos)
                 .build();
     }
@@ -264,6 +328,7 @@ public class AdminOrderService {
         }
 
         order.setOrderStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(LocalDateTime.now());
         Order savedOrder = orderRepo.save(order);
         return toAdminOrderDto(savedOrder);
     }

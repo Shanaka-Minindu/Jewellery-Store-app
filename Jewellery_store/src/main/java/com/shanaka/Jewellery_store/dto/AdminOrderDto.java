@@ -37,5 +37,8 @@ public class AdminOrderDto {
     private PaymentType paymentType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime cancelledAt;
+    // When a cancelled order may be deleted; null for every other status
+    private LocalDateTime deletableAt;
     private List<AdminOrderItemDto> items;
 }

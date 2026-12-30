@@ -55,4 +55,8 @@ export const adminOrderService = {
     });
     return res.data;
   },
+
+  deleteCancelledOrder: async (orderId: number): Promise<void> => {
+    await apiClient.delete(`/admin/orders/${orderId}`);
+  },
 };

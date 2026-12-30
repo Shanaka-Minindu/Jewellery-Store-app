@@ -102,6 +102,10 @@ export const AdminCarouselManager: React.FC = () => {
   };
 
   const handleDelete = async (item: CarouselItem) => {
+    const file = item.mediaType === "VIDEO" ? "video" : "image";
+    if (!window.confirm(`Delete the slide "${item.mainTitle}" and its ${file}? This can't be undone.`)) {
+      return;
+    }
     setBusyId(item.id);
     try {
       await carouselService.deleteCarouselItem(item.id);

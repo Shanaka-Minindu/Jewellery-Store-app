@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -85,13 +87,36 @@ public class S3Service {
         return String.format("https://%s.s3.%s.amazonaws.com/%s", bucketName, region, fileName);
     }
 
+    // The file's key, or null when the address isn't a file in our own bucket
+    public String keyInBucket(String url) {
+        if (url == null) return null;
+        String cleanUrl = url.trim().split("\\?")[0];
+        int hostEnd = cleanUrl.indexOf(".amazonaws.com/");
+        if (hostEnd < 0 || !cleanUrl.startsWith("https://" + bucketName + ".s3")) return null;
+        String key = URLDecoder.decode(cleanUrl.substring(hostEnd + 15), StandardCharsets.UTF_8);
+        return key.isBlank() ? null : key;
+    }
+
+    // Waits for the database change to succeed, so a failed save never loses a file that is still in use
+    public void deleteFileAfterCommit(String url) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteFileFromS3(url);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteFileFromS3(url);
+            }
+        });
+    }
+
     public void deleteFileFromS3(String imageUrl) {
         try {
             if (imageUrl == null || imageUrl.isBlank()) return;
 
-            String cleanUrl = imageUrl.split("\\?")[0];
-            String rawKey = cleanUrl.substring(cleanUrl.indexOf(".amazonaws.com/") + 15);
-            String fileKey = URLDecoder.decode(rawKey, StandardCharsets.UTF_8);
+            String fileKey = keyInBucket(imageUrl);
+            if (fileKey == null) return;
 
             DeleteObjectRequest deleteRequest = DeleteObjectRequest.builder()
                     .bucket(bucketName)

@@ -18,6 +18,7 @@ import java.util.List;
 public class HeroCarouselService {
 
     private final HeroCarouselItemRepo repo;
+    private final S3Service s3Service;
 
     @Transactional(readOnly = true)
     public List<CarouselItemResDto> getActiveCarouselItems() {
@@ -78,6 +79,7 @@ public class HeroCarouselService {
         if (req.getMediaType() != null) {
             entity.setMediaType(req.getMediaType());
         }
+        String oldMediaUrl = entity.getMediaUrl();
         entity.setMediaUrl(req.getMediaUrl().trim());
 
         if (req.getTextAlign() != null) {
@@ -102,15 +104,26 @@ public class HeroCarouselService {
             entity.setActive(req.getIsActive());
         }
 
-        return toDto(repo.save(entity));
+        CarouselItemResDto updated = toDto(repo.saveAndFlush(entity));
+        if (!oldMediaUrl.equals(entity.getMediaUrl())) {
+            deleteFileIfUnused(oldMediaUrl);
+        }
+        return updated;
     }
 
     @Transactional
     public void deleteCarouselItem(Long id) {
-        if (!repo.existsById(id)) {
-            throw new EntityNotFoundException("Carousel item not found with id: " + id);
+        HeroCarouselItem entity = repo.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Carousel item not found with id: " + id));
+        repo.delete(entity);
+        repo.flush();
+        deleteFileIfUnused(entity.getMediaUrl());
+    }
+
+    private void deleteFileIfUnused(String mediaUrl) {
+        if (repo.countUsesOfFile(mediaUrl) == 0) {
+            s3Service.deleteFileAfterCommit(mediaUrl);
         }
-        repo.deleteById(id);
     }
 
     private String cleanOptional(String val) {

@@ -48,10 +48,11 @@ export const NavBar: React.FC = () => {
 
   return (
     <header
-      className={`sticky top-0 left-0 right-0 z-40 border-b transition-all duration-300 ${
+      // Only colours change on scroll. A height change would move the page and flip isScrolled back and forth.
+      className={`sticky top-0 left-0 right-0 z-40 border-b py-2.5 lg:py-4.5 transition-[background-color,border-color,box-shadow] duration-300 hover:bg-white has-[:focus-visible]:bg-white ${
         isScrolled
-          ? "bg-white/95 backdrop-blur-md py-2 shadow-md border-gray-200/80"
-          : "bg-white py-2.5 lg:py-4.5 shadow-xs border-gray-200"
+          ? "bg-white/65 backdrop-blur-md shadow-md border-gray-200/60"
+          : "bg-white shadow-xs border-gray-200"
       }`}
     >
       <div className="max-w-7xl mx-auto min-h-12 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 relative">

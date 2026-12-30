@@ -1,11 +1,21 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import { Ban, Calendar, RefreshCw, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
+import { Ban, Calendar, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { AdminOrder } from "@/types/adminOrder";
 import { useAdminOrdersStore } from "@/store/useAdminOrdersStore";
 import { OrderRow } from "./OrderRow";
 import { DetailedOrderView } from "./DetailedOrderView";
+
+const formatDate = (value?: string | null) =>
+  value
+    ? new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "-";
+
+const canDelete = (order: AdminOrder) =>
+  Boolean(order.deletableAt) && new Date(order.deletableAt as string).getTime() <= Date.now();
 
 export const CancelledOrders: React.FC = () => {
   const {
@@ -16,9 +26,34 @@ export const CancelledOrders: React.FC = () => {
     setSelectedOrder,
     setCancelledDateFilter,
     fetchCancelledOrders,
+    deleteCancelledOrder,
   } = useAdminOrdersStore();
 
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handleDelete = async (order: AdminOrder) => {
+    const paidWarning =
+      order.paymentStatus === "PAID" ? "\n\nThis order was paid and isn't marked as refunded." : "";
+    if (
+      !window.confirm(
+        `Permanently delete order #${order.id}? The customer won't see it in their order history either. This can't be undone.${paidWarning}`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingId(order.id);
+    try {
+      await deleteCancelledOrder(order.id);
+      toast.success(`Order #${order.id} deleted`);
+    } catch (err) {
+      const reason = isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(reason || `Order #${order.id} couldn't be deleted. Please try again.`);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const handleRefresh = () => {
     fetchCancelledOrders(cancelledDateFilter).catch((err) => {
@@ -59,7 +94,8 @@ export const CancelledOrders: React.FC = () => {
               )}
             </div>
             <p className="text-xs sm:text-sm text-gray-500">
-              Cancelled orders with inventory released back to store stock.
+              Cancelled orders with inventory released back to store stock. You can delete an
+              order 30 days after it was cancelled.
             </p>
           </div>
 
@@ -148,11 +184,29 @@ export const CancelledOrders: React.FC = () => {
         ) : (
           <div className="space-y-3">
             {cancelledOrders.map((order) => (
-              <OrderRow
-                key={order.id}
-                order={order}
-                onSelect={(clickedOrder) => setSelectedOrder(clickedOrder)}
-              />
+              <div key={order.id} className="space-y-1.5">
+                <OrderRow
+                  order={order}
+                  onSelect={(clickedOrder) => setSelectedOrder(clickedOrder)}
+                />
+                <div className="flex min-h-9 items-center justify-between gap-3 px-5 sm:px-6 text-xs text-gray-600">
+                  <span>Cancelled {formatDate(order.cancelledAt)}</span>
+                  {canDelete(order) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(order)}
+                      disabled={deletingId !== null}
+                      aria-label={`Delete order #${order.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-semibold text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {deletingId === order.id ? "Deleting..." : "Delete"}
+                    </button>
+                  ) : (
+                    <span>Can be deleted from {formatDate(order.deletableAt)}</span>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
         )}

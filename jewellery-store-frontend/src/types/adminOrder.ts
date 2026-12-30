@@ -42,6 +42,8 @@ export interface AdminOrder {
   paymentType: "ONLINE_GATEWAY" | "CASH_ON_DELIVERY" | "BANK_TRANSFER";
   createdAt: string;
   updatedAt?: string;
+  cancelledAt?: string | null;
+  deletableAt?: string | null; // Only on cancelled orders
   items: AdminOrderItem[];
 }
 

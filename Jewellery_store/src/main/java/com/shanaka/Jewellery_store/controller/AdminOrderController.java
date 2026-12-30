@@ -1,5 +1,6 @@
 package com.shanaka.Jewellery_store.controller;
 
+import org.springframework.web.server.ResponseStatusException;
 import com.shanaka.Jewellery_store.dto.AdminOrderDto;
 import com.shanaka.Jewellery_store.dto.MarkOrderDeliveredReqDto;
 import com.shanaka.Jewellery_store.service.AdminOrderService;
@@ -8,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/orders")
@@ -75,4 +77,14 @@ public class AdminOrderController {
         return ResponseEntity.ok(adminOrderService.getCancelledOrders(date));
     }
 
+    @DeleteMapping("/{orderId}")
+    public ResponseEntity<Void> deleteCancelledOrder(@PathVariable Long orderId) {
+        adminOrderService.deleteCancelledOrder(orderId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleRefusal(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", String.valueOf(e.getReason())));
+    }
 }

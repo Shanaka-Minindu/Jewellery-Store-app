@@ -19,6 +19,7 @@ interface AdminOrdersState {
   isLoadingCancelled: boolean;
   setCancelledDateFilter: (date: string) => void;
   fetchCancelledOrders: (date?: string) => Promise<void>;
+  deleteCancelledOrder: (orderId: number) => Promise<void>;
   setPendingDateFilter: (date: string) => void;
   fetchPendingOrders: (date?: string) => Promise<void>;
   releaseBackItemsToStore: (orderId: number) => Promise<AdminOrder>;
@@ -62,6 +63,13 @@ export const useAdminOrdersStore = create<AdminOrdersState>((set, get) => ({
     } finally {
       set({ isLoadingCancelled: false });
     }
+  },
+
+  deleteCancelledOrder: async (orderId) => {
+    await adminOrderService.deleteCancelledOrder(orderId);
+    set((state) => ({
+      cancelledOrders: state.cancelledOrders.filter((o) => o.id !== orderId),
+    }));
   },
 
   setPendingDateFilter: (date) => set({ pendingDateFilter: date }),

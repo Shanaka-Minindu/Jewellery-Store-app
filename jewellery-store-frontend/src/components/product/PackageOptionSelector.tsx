@@ -2,9 +2,10 @@
 
 import React, { useRef } from "react";
 import Image from "next/image";
-import { ChevronRight, Image as ImageIcon } from "lucide-react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { Check, ChevronLeft, ChevronRight, Package } from "lucide-react";
 import { SelectedPackageInfo } from "@/types/product";
-import { PackageCategoryResDto, PackageOptionItem } from "@/types/packageCategory";
+import { PackageCategoryResDto } from "@/types/packageCategory";
 
 export interface FlattenedPackageOption extends SelectedPackageInfo {
   key: string;
@@ -62,112 +63,142 @@ export const PackageOptionSelector: React.FC<PackageOptionSelectorProps> = ({
 
   const selectedOption = options.find((o) => o.key === selectedKey) || options[0];
 
-  const handleScrollRight = () => {
-    scrollRef.current?.scrollBy({ left: 220, behavior: "smooth" });
-  };
+  const scroll = (direction: 1 | -1) =>
+    scrollRef.current?.scrollBy({ left: direction * 240, behavior: "smooth" });
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-bold uppercase tracking-wider text-gray-700">
-          Package options:{" "}
-          <span className="font-normal text-gray-900 normal-case">
-            {selectedOption.optionName}
-            {selectedOption.packageCategoryTitle
-              ? ` (${selectedOption.packageCategoryTitle})`
-              : ""}
-          </span>
-        </label>
-      </div>
+      <p className="text-xs font-bold uppercase tracking-wider text-gray-700">
+        Package options:{" "}
+        <span className="font-normal text-gray-900 normal-case">
+          {selectedOption.optionName}
+          {selectedOption.packageCategoryTitle ? ` (${selectedOption.packageCategoryTitle})` : ""}
+        </span>
+      </p>
 
-      <div className="relative flex items-center gap-2 pl-1">
-        <div
-          ref={scrollRef}
-          className="flex items-start gap-3 overflow-x-auto no-scrollbar py-1 pl-1"
-        >
-          {options.map((opt) => {
-            const isSelected = opt.key === selectedOption.key;
-            const isFree = Number(opt.packagePrice || 0) <= 0;
+      <div className="flex items-center gap-1">
+        {options.length > 4 && <ScrollButton direction={-1} onScroll={scroll} />}
 
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => onSelect(opt)}
-                className="group flex flex-col items-center shrink-0 w-20 cursor-pointer focus:outline-none"
-              >
-                <div
-                  className={`relative w-20  h-20 rounded-xl border-2 overflow-hidden transition-all flex flex-col items-center justify-center ${
-                    isSelected
-                      ? "border-black ring-1 ring-black bg-white"
-                      : "border-gray-200 bg-gray-50 hover:border-gray-400"
-                  }`}
-                >
-                  {/* Price or FREE badge */}
-                  <span
-                    className={`absolute top-1.5 right-1.5 z-10 text-[9px] font-bold px-1.5 py-0.5 rounded-md shadow-2xs ${
-                      isFree
-                        ? "bg-emerald-600 text-white"
-                        : "bg-black/80 text-white"
-                    }`}
-                  >
-                    {isFree
-                      ? "FREE"
-                      : `+Rs ${Number(opt.packagePrice).toLocaleString("en-US", {
-                          maximumFractionDigits: 0,
-                        })}`}
-                  </span>
-
-                  {opt.isDefault ? (
-                    <div className="flex flex-col items-center justify-center text-gray-800 px-1 pt-2">
-                      <ImageIcon className="w-7 h-7 stroke-[1.75]" />
-                      <span className="text-[8px] font-extrabold tracking-tight uppercase mt-1 leading-tight text-center">
-                        DEFAULT Package
-                      </span>
-                    </div>
-                  ) : opt.imageUrl ? (
-                    <div className="relative w-full h-full">
-                      <Image
-                        src={opt.imageUrl}
-                        alt={opt.optionName || ""}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-gray-500 px-1 pt-2">
-                      <ImageIcon className="w-6 h-6" />
-                      <span className="text-[9px] font-medium mt-1 truncate max-w-full">
-                        {opt.optionName}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <span
-                  className={`mt-1.5 text-[11px] truncate max-w-full ${
-                    isSelected ? "font-semibold text-gray-900" : "font-normal text-gray-500"
-                  }`}
-                >
-                  {opt.optionName}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {options.length > 4 && (
-          <button
-            type="button"
-            onClick={handleScrollRight}
-            aria-label="Scroll package options"
-            className="shrink-0 p-1.5 rounded-full hover:bg-gray-100 text-gray-700 cursor-pointer"
+        {/* Without a delay, the large view follows the mouse from one option to the next */}
+        <Tooltip.Provider delay={0} closeDelay={0}>
+          <div
+            ref={scrollRef}
+            role="group"
+            aria-label="Package options"
+            className="flex min-w-0 items-start gap-3 overflow-x-auto no-scrollbar snap-x p-1.5"
           >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        )}
+            {options.map((opt) => (
+              <PackageOptionCard
+                key={opt.key}
+                option={opt}
+                isSelected={opt.key === selectedOption.key}
+                onSelect={() => onSelect(opt)}
+              />
+            ))}
+          </div>
+        </Tooltip.Provider>
+
+        {options.length > 4 && <ScrollButton direction={1} onScroll={scroll} />}
       </div>
     </div>
+  );
+};
+
+const formatPackagePrice = (price?: number) =>
+  Number(price || 0) > 0
+    ? `+ Rs ${Number(price).toLocaleString("en-US", { maximumFractionDigits: 2 })}`
+    : "Free";
+
+const PackagePicture: React.FC<{ option: FlattenedPackageOption; iconClassName: string }> = ({
+  option,
+  iconClassName,
+}) =>
+  option.imageUrl ? (
+    <Image src={option.imageUrl} alt="" fill unoptimized className="object-cover" />
+  ) : (
+    <Package className={`${iconClassName} stroke-[1.5] text-gray-500`} />
+  );
+
+interface PackageOptionCardProps {
+  option: FlattenedPackageOption;
+  isSelected: boolean;
+  onSelect: () => void;
+}
+
+// Touch screens can't hover, so they get larger cards instead of the pop-up view
+const PackageOptionCard: React.FC<PackageOptionCardProps> = ({ option, isSelected, onSelect }) => {
+  const price = formatPackagePrice(option.packagePrice);
+
+  return (
+    <Tooltip.Root disableHoverablePopup>
+      <Tooltip.Trigger
+        render={<button type="button" aria-pressed={isSelected} onClick={onSelect} />}
+        closeOnClick={false}
+        className="group w-36 pointer-fine:w-24 shrink-0 snap-start cursor-pointer text-left outline-none"
+      >
+        <span
+          className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border-2 bg-gray-50 transition-transform duration-200 pointer-fine:group-hover:scale-105 group-focus-visible:ring-2 group-focus-visible:ring-black group-focus-visible:ring-offset-2 ${
+            isSelected ? "border-black" : "border-gray-200 group-hover:border-gray-400"
+          }`}
+        >
+          <PackagePicture option={option} iconClassName="h-9 w-9" />
+          {isSelected && (
+            <span className="absolute bottom-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black text-white">
+              <Check className="h-3 w-3 stroke-[3]" />
+            </span>
+          )}
+        </span>
+        <span
+          className={`mt-2 line-clamp-2 text-sm pointer-fine:text-xs leading-snug text-gray-900 ${
+            isSelected ? "font-semibold" : ""
+          }`}
+        >
+          {option.optionName}
+        </span>
+        <span className="mt-0.5 block text-sm pointer-fine:text-xs text-gray-600 tabular-nums">
+          {price}
+        </span>
+      </Tooltip.Trigger>
+
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="top" sideOffset={10} collisionPadding={12} className="z-50">
+          <Tooltip.Popup className="w-64 origin-(--transform-origin) overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl transition duration-150 data-ending-style:opacity-0 data-instant:duration-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+            <div className="relative flex aspect-square w-full items-center justify-center bg-gray-50">
+              <PackagePicture option={option} iconClassName="h-20 w-20" />
+            </div>
+            <div className="flex items-start justify-between gap-3 p-3.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-snug text-gray-900 break-words">
+                  {option.optionName}
+                </p>
+                {option.packageCategoryTitle && (
+                  <p className="text-xs text-gray-500">{option.packageCategoryTitle}</p>
+                )}
+              </div>
+              <p className="shrink-0 text-sm font-medium text-gray-900 tabular-nums">{price}</p>
+            </div>
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+};
+
+interface ScrollButtonProps {
+  direction: 1 | -1;
+  onScroll: (direction: 1 | -1) => void;
+}
+
+const ScrollButton: React.FC<ScrollButtonProps> = ({ direction, onScroll }) => {
+  const Icon = direction === 1 ? ChevronRight : ChevronLeft;
+  return (
+    <button
+      type="button"
+      onClick={() => onScroll(direction)}
+      aria-label={direction === 1 ? "Next package options" : "Previous package options"}
+      className="hidden pointer-fine:block shrink-0 rounded-full p-1.5 text-gray-700 hover:bg-gray-100 cursor-pointer"
+    >
+      <Icon className="h-5 w-5" />
+    </button>
   );
 };

@@ -15,6 +15,7 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 import { Button } from "./ui/button";
+import { CartItemExtras, formatRs, getCartItemExtras } from "./cart/CartItemExtras";
 
 const getGenderRouteSegment = (gender?: string) => {
   const g = gender?.toUpperCase();
@@ -119,115 +120,106 @@ export const CartDrawer = () => {
           <div className="flex-1 min-h-0 overflow-y-auto space-y-6 py-6 pr-1">
             {items.map((item, idx) => {
               const pkg = item.packageOption;
-              const pkgPrice = Number(pkg?.packagePrice ?? 0);
-              const pkgLabel =
-                pkg?.optionName ?? (pkg as { packageName?: string } | undefined)?.packageName;
               const itemKey = `${getCartItemKey(item)}::${idx}`;
 
               return (
                 <div
                   key={itemKey}
-                  className="flex items-start gap-4 pb-6 border-b border-gray-100 last:border-b-0"
+                  className="pb-6 border-b border-gray-100 last:border-b-0"
                 >
-                  {/* Clickable Product Image */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenProduct(item)}
-                    className="relative w-20 h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer group"
-                  >
-                    <Image
-                      src={item.image || "/placeholder.png"}
-                      alt={item.productTitle}
-                      fill
-                      unoptimized
-                      className="object-cover transition-transform duration-200 group-hover:scale-105"
-                    />
-                  </button>
-
-                  {/* Clickable Product & Variant/Package Details */}
-                  <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-start gap-4">
+                    {/* Clickable Product Image */}
                     <button
                       type="button"
                       onClick={() => handleOpenProduct(item)}
-                      className="text-left text-sm font-medium text-gray-900 hover:underline leading-snug cursor-pointer block truncate"
+                      className="relative w-20 h-24 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 cursor-pointer group"
                     >
-                      {item.productTitle}
+                      <Image
+                        src={item.image || "/placeholder.png"}
+                        alt={item.productTitle}
+                        fill
+                        unoptimized
+                        className="object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
                     </button>
-                    <p className="text-xs text-gray-500">Color: {item.colorName}</p>
-                    {item.size && <p className="text-xs text-gray-500">Size: {item.size}</p>}
-                    {pkg && pkgLabel && (
-                      <p className="text-xs text-gray-600">
-                        Package:{" "}
-                        <span className="font-medium text-gray-800">{pkgLabel}</span>{" "}
-                        <span className="text-gray-500">
-                          ({pkgPrice > 0 ? `+Rs ${pkgPrice.toLocaleString("en-US")}` : "Free"})
-                        </span>
-                      </p>
-                    )}
 
-                    {/* Quantity Stepper & Trash Icon Row */}
-                    <div className="flex items-center justify-between pt-3">
-                      <div className="flex items-center border border-gray-300 rounded-xl px-2 py-1 bg-white">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQuantity(
-                              item.variantId,
-                              item.quantity - 1,
-                              pkg?.packageOptionId,
-                              getCartItemKey(item)
-                            )
-                          }
-                          className="text-gray-500 hover:text-black cursor-pointer p-1"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="px-3 text-xs font-semibold text-gray-900">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateQuantity(
-                              item.variantId,
-                              item.quantity + 1,
-                              pkg?.packageOptionId,
-                              getCartItemKey(item)
-                            )
-                          }
-                          disabled={item.quantity >= item.maxStock}
-                          className="text-gray-500 hover:text-black cursor-pointer p-1 disabled:opacity-30"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
+                    {/* Clickable Product & Variant/Package Details */}
+                    <div className="flex-1 min-w-0 space-y-1">
                       <button
                         type="button"
-                        onClick={() =>
-                          removeFromCart(
-                            item.variantId,
-                            pkg?.packageOptionId,
-                            getCartItemKey(item)
-                          )
-                        }
-                        className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer p-1"
+                        onClick={() => handleOpenProduct(item)}
+                        className="text-left text-sm font-medium text-gray-900 hover:underline leading-snug cursor-pointer block max-w-full truncate"
                       >
-                        <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                        {item.productTitle}
                       </button>
+                      <p className="text-xs text-gray-500">Color: {item.colorName}</p>
+                      {item.size && <p className="text-xs text-gray-500">Size: {item.size}</p>}
+
+                      {/* With extras, the prices are listed separately below instead */}
+                      {!getCartItemExtras(item).hasExtras && (
+                        <p className="pt-1 text-sm font-medium text-gray-900 tabular-nums">
+                          {formatRs(item.price * item.quantity)}
+                        </p>
+                      )}
+
+                      {/* Quantity Stepper & Trash Icon Row */}
+                      <div className="flex items-center justify-between pt-3">
+                        <div className="flex items-center border border-gray-300 rounded-xl px-2 py-1 bg-white">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuantity(
+                                item.variantId,
+                                item.quantity - 1,
+                                pkg?.packageOptionId,
+                                getCartItemKey(item)
+                              )
+                            }
+                            aria-label={`Decrease quantity of ${item.productTitle}`}
+                            className="text-gray-500 hover:text-black cursor-pointer p-1"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="px-3 text-xs font-semibold text-gray-900">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuantity(
+                                item.variantId,
+                                item.quantity + 1,
+                                pkg?.packageOptionId,
+                                getCartItemKey(item)
+                              )
+                            }
+                            disabled={item.quantity >= item.maxStock}
+                            aria-label={`Increase quantity of ${item.productTitle}`}
+                            className="text-gray-500 hover:text-black cursor-pointer p-1 disabled:opacity-30"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeFromCart(
+                              item.variantId,
+                              pkg?.packageOptionId,
+                              getCartItemKey(item)
+                            )
+                          }
+                          aria-label={`Remove ${item.productTitle}`}
+                          className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer p-1"
+                        >
+                          <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Price */}
-                  <div className="text-right flex-shrink-0">
-                    <span className="text-sm font-medium text-gray-900">
-                      Rs{" "}
-                      {(item.price * item.quantity).toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
+                  <CartItemExtras item={item} />
                 </div>
               );
             })}
